@@ -149,6 +149,41 @@ function setupEventListeners() {
         showScreen('25-type');
     });
 
+    document.getElementById('iv7-i7-family-btn').addEventListener('click', () => {
+        appState.phraseType = null;
+        showScreen('iv7-i7-type');
+    });
+
+    document.getElementById('iv7-i7-type-return').addEventListener('click', () => showScreen('phrase-type'));
+    document.getElementById('i7-sharp-i7-type-return').addEventListener('click', () => showScreen('iv7-i7-type'));
+
+    document.getElementById('iv7-iv-sharp-i7-btn').addEventListener('click', () => {
+        appState.phraseType = 'iv7_iv_sharp_i7';
+        showScreen('length');
+    });
+
+    document.getElementById('i7-sharp-i7-family-btn').addEventListener('click', () => {
+        showScreen('i7-sharp-i7-type');
+    });
+
+    document.getElementById('i7-sharp-i7-hash-btn').addEventListener('click', () => {
+        appState.phraseType = 'i7_sharp_i7_hash';
+        appState.length = 'long';
+        navigateToGenerator();
+    });
+
+    document.getElementById('i7-sharp-i7-ii7-btn').addEventListener('click', () => {
+        appState.phraseType = 'i7_sharp_i7_ii7';
+        appState.length = 'long';
+        navigateToGenerator();
+    });
+
+    document.getElementById('i7-sharp-i7-land-i7-btn').addEventListener('click', () => {
+        appState.phraseType = 'i7_sharp_i7_i7';
+        appState.length = 'long';
+        navigateToGenerator();
+    });
+
     document.getElementById('major-25-btn').addEventListener('click', () => {
         console.log('major-25 button clicked');
         appState.phraseType = 'major_25';
@@ -242,6 +277,10 @@ function setupEventListeners() {
                 showScreen('biii-to-ii-type');
             } else if (appState.phraseType === 'iv7_to_iv_sharp_dim' || appState.phraseType === 'iv_sharp_half_dim_to_vii7') {
                 showScreen('i-dim-to-i-type');
+            } else if (appState.phraseType === 'iv7_iv_sharp_i7') {
+                showScreen('iv7-i7-type');
+            } else if (appState.phraseType === 'i7_sharp_i7_hash') {
+                showScreen('i7-sharp-i7-type');
             } else {
                 showScreen('phrase-type');
             }
@@ -252,8 +291,12 @@ function setupEventListeners() {
             appState.phraseType === 'iii_to_biii' || appState.phraseType === 'biii_to_ii_old' || appState.phraseType === 'backdoor_25' ||
             appState.phraseType === 'iv_iv' ||
             appState.phraseType === 'iv7_to_iv_sharp_dim' || appState.phraseType === 'iv_sharp_half_dim_to_vii7' ||
-            appState.phraseType === 'long_iv_sharp_half_dim_to_vii7') {
+            appState.phraseType === 'long_iv_sharp_half_dim_to_vii7' ||
+            appState.phraseType === 'iv7_iv_sharp_i7' ||
+            appState.phraseType === 'i7_sharp_i7_hash') {
                 showScreen('length');
+            } else if (appState.phraseType === 'i7_sharp_i7_ii7' || appState.phraseType === 'i7_sharp_i7_i7') {
+                showScreen('i7-sharp-i7-type');
             } else {
                 showScreen('phrase-type');
             }
@@ -321,6 +364,14 @@ function handleBackNavigation() {
             console.log('Navigating from i-dim-to-i-type to phrase-type');
             showScreen('phrase-type');
             break;
+        case 'iv7-i7-type':
+            console.log('Navigating from iv7-i7-type to phrase-type');
+            showScreen('phrase-type');
+            break;
+        case 'i7-sharp-i7-type':
+            console.log('Navigating from i7-sharp-i7-type to iv7-i7-type');
+            showScreen('iv7-i7-type');
+            break;
         case 'tritone-sub-25-type':
             console.log('Navigating from tritone-sub-25-type to 25-type');
             showScreen('25-type');
@@ -329,6 +380,8 @@ function handleBackNavigation() {
             if (appState.phraseType === '7sus4') {
                 console.log('Navigating from length to chord-type (7sus4)');
                 showScreen('chord-type');
+            } else if (appState.phraseType === 'iv7_iv_sharp_i7') {
+                showScreen('iv7-i7-type');
             } else {
                 console.log('Navigating from length to phrase-type (non-7sus4)');
                 showScreen('phrase-type');
@@ -337,9 +390,13 @@ function handleBackNavigation() {
         case 'phrase-generator':
             if (appState.phraseType === '7sus4' || appState.phraseType === 'major' || 
                 appState.phraseType === 'major_25' || appState.phraseType === 'minor_25' ||
-                appState.phraseType === 'iv_iv') {
+                appState.phraseType === 'iv_iv' ||
+                appState.phraseType === 'iv7_iv_sharp_i7') {
                 console.log('Navigating from phrase-generator to length');
                 showScreen('length');
+            } else if (appState.phraseType === 'i7_sharp_i7_hash' ||
+                appState.phraseType === 'i7_sharp_i7_ii7' || appState.phraseType === 'i7_sharp_i7_i7') {
+                showScreen('i7-sharp-i7-type');
             } else if (appState.phraseType === 'tritone_sub_25_major' || appState.phraseType === 'tritone_sub_25_minor' || appState.phraseType === 'd7_to_db') {
                 console.log('Navigating from phrase-generator to 25-type');
                 showScreen('25-type');
@@ -409,6 +466,28 @@ function updateScreenTitles() {
         document.getElementById('tritone-sub-25-type-title').textContent = 'Choose Tritone-sub 25 Type';
     }
 
+    const iv7I7TypeTitle = document.getElementById('iv7-i7-type-title');
+    if (iv7I7TypeTitle) {
+        if (appState.mode === 'designate' && appState.selectedKey) {
+            iv7I7TypeTitle.textContent = `Key of ${appState.selectedKey}: Choose IV7 – I7 Type`;
+        } else if (appState.mode === 'random') {
+            iv7I7TypeTitle.textContent = 'Random Key: Choose IV7 – I7 Type';
+        } else {
+            iv7I7TypeTitle.textContent = 'Choose IV7 – I7 Type';
+        }
+    }
+
+    const i7SharpTypeTitle = document.getElementById('i7-sharp-i7-type-title');
+    if (i7SharpTypeTitle) {
+        if (appState.mode === 'designate' && appState.selectedKey) {
+            i7SharpTypeTitle.textContent = `Key of ${appState.selectedKey}: Choose I7 – #I7 Type`;
+        } else if (appState.mode === 'random') {
+            i7SharpTypeTitle.textContent = 'Random Key: Choose I7 – #I7 Type';
+        } else {
+            i7SharpTypeTitle.textContent = 'Choose I7 – #I7 Type';
+        }
+    }
+
     // Update length screen title
     if (appState.mode === 'designate' && appState.selectedKey) {
         let phraseTypeDisplay = getChordProgressionDisplayForTitle(appState.phraseType, appState.selectedKey);
@@ -442,6 +521,10 @@ function getPhraseTypeDisplay(phraseType) {
         case 'long_iv7_to_iv_sharp_dim': return 'IV7 to #iv°';
         case 'iv_sharp_half_dim_to_vii7': return '#ivø7 to VII7';
         case 'long_iv_sharp_half_dim_to_vii7': return '#ivø7 to VII7';
+        case 'iv7_iv_sharp_i7': return 'IV7 – #IV° – I7';
+        case 'i7_sharp_i7_hash': return 'I7 – #I7';
+        case 'i7_sharp_i7_ii7': return 'I7 – #I7 (II7)';
+        case 'i7_sharp_i7_i7': return 'I7 – #I7 (I7)';
         case '7sus4': return getChordTypeDisplay(appState.chordType);
         default: return phraseType;
     }
@@ -864,6 +947,14 @@ function getFinalPhraseType(useRandomCycling = false) {
         return 'tritone_sub_25_minor';
     } else if (appState.phraseType === 'iv_iv') {
         return appState.length === 'short' ? 'short_iv_iv' : 'iv_iv';
+    } else if (appState.phraseType === 'iv7_iv_sharp_i7') {
+        return appState.length === 'short' ? 'iv7_iv_sharp_i7_short' : 'iv7_iv_sharp_i7_long';
+    } else if (appState.phraseType === 'i7_sharp_i7_hash') {
+        return 'long_i7_sharp_i7_hash';
+    } else if (appState.phraseType === 'i7_sharp_i7_ii7') {
+        return 'i7_sharp_i7_ii7_long';
+    } else if (appState.phraseType === 'i7_sharp_i7_i7') {
+        return 'i7_sharp_i7_i7_long';
             } else if (appState.phraseType === 'iv7_to_iv_sharp_dim') {
             return appState.length === 'short' ? 'iv7_to_iv_sharp_dim' : 'long_iv7_to_iv_sharp_dim';
         } else if (appState.phraseType === 'iv_sharp_half_dim_to_vii7') {
@@ -980,6 +1071,8 @@ function getKeyDisplayText(phraseType, selectedKey, generatedKey) {
             return window.KEY_CHORD_MAP["d7_to_db"][selectedKey];
         } else if (phraseType === "iv_iv" || phraseType === "short_iv_iv") {
             return window.KEY_CHORD_MAP["iv_iv"][selectedKey];
+        } else if (iv7FamilyChordMapKey(phraseType)) {
+            return getIv7FamilyChordDisplay(phraseType, selectedKey);
         } else if (phraseType.includes("major")) {
             return `in the key of ${selectedKey}`;
         } else if (phraseType === "7sus4" || phraseType === "long_7sus4") {
@@ -1048,11 +1141,29 @@ function getKeyDisplayText(phraseType, selectedKey, generatedKey) {
             return window.KEY_CHORD_MAP["d7_to_db"][generatedKey];
         } else if (phraseType === "iv_iv" || phraseType === "short_iv_iv") {
             return window.KEY_CHORD_MAP["iv_iv"][generatedKey];
+        } else if (iv7FamilyChordMapKey(phraseType)) {
+            return getIv7FamilyChordDisplay(phraseType, generatedKey);
         } else {
             const chordMapKey = phraseType in window.KEY_CHORD_MAP ? phraseType : "major";
             return window.KEY_CHORD_MAP[chordMapKey][generatedKey];
         }
     }
+}
+
+function iv7FamilyChordMapKey(phraseType) {
+    if (phraseType.startsWith('iv7_iv_sharp_i7')) return 'iv7_iv_sharp_i7';
+    if (phraseType === 'long_i7_sharp_i7_hash') return 'i7_sharp_i7_hash';
+    if (phraseType.startsWith('i7_sharp_i7_ii7')) return 'i7_sharp_i7_ii7';
+    if (phraseType.startsWith('i7_sharp_i7_i7')) return 'i7_sharp_i7_i7';
+    return null;
+}
+
+function getIv7FamilyChordDisplay(phraseType, key) {
+    const mapKey = iv7FamilyChordMapKey(phraseType);
+    if (mapKey && window.KEY_CHORD_MAP[mapKey] && window.KEY_CHORD_MAP[mapKey][key]) {
+        return window.KEY_CHORD_MAP[mapKey][key];
+    }
+    return `in the key of ${key}`;
 }
 
 // Old functions removed - now handled by updatePhraseDisplay and handleTogglePhrase

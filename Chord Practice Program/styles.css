@@ -285,6 +285,24 @@ h2 {
     justify-items: center;
 }
 
+/* Voicing category hub (Dominant + Messiaen) — single column, always show both */
+.voicing-category-grid {
+    grid-template-columns: 1fr !important;
+    max-width: min(90%, 280px) !important;
+    width: min(90%, 280px) !important;
+    gap: clamp(20px, 3vh, 28px) !important;
+}
+
+.voicing-category-grid .main-nav-btn {
+    text-decoration: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    width: 100%;
+    max-width: 100%;
+}
+
 /* Return Arrow */
 .return-arrow {
     position: fixed;

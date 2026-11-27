@@ -7,7 +7,7 @@
     <meta http-equiv="Pragma" content="no-cache">
     <meta http-equiv="Expires" content="0">
     <title>Bebop Practice Program</title>
-    <link rel="stylesheet" href="styles.css?v=12.0">
+    <link rel="stylesheet" href="styles.css?v=12.1">
     <script src="https://unpkg.com/abcjs@6.4.0/dist/abcjs-basic.js"></script>
 </head>
 <body>
@@ -61,6 +61,7 @@
                 <button id="7sus4-btn" class="nav-btn">7sus4</button>
                 <button id="major-btn" class="nav-btn">Major</button>
                 <button id="25s-btn" class="nav-btn">25s</button>
+                <button id="iv7-i7-family-btn" class="nav-btn">IV7 – I7</button>
             </div>
             <div class="return-arrow" id="phrase-type-return"><span class="triangle-left"></span></div>
             <div class="footer">
@@ -138,6 +139,39 @@
             </div>
         </div>
 
+        <!-- IV7 – I7 Type Selection Screen -->
+        <div id="iv7-i7-type-screen" class="screen hidden">
+            <h2 class="screen-title" id="iv7-i7-type-title">Choose IV7 – I7 Type</h2>
+            <div class="iv7-i7-type-grid">
+                <button id="iv7-iv-sharp-i7-btn" class="nav-btn">IV7 – #IV° – I7</button>
+                <button id="i7-sharp-i7-family-btn" class="nav-btn">I7 – #I7</button>
+            </div>
+            <div class="return-arrow" id="iv7-i7-type-return"><span class="triangle-left"></span></div>
+            <div class="footer">
+                <div class="attribution">
+                    <p>Made by tsy</p>
+                    <p>Contact: tungsyauy@gmail.com</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- I7 – #I7 Type Selection Screen -->
+        <div id="i7-sharp-i7-type-screen" class="screen hidden">
+            <h2 class="screen-title" id="i7-sharp-i7-type-title">Choose I7 – #I7 Type</h2>
+            <div class="iv7-i7-type-grid">
+                <button id="i7-sharp-i7-hash-btn" class="nav-btn">I7 – #I7</button>
+                <button id="i7-sharp-i7-ii7-btn" class="nav-btn">I7 – #I7 (II7)</button>
+                <button id="i7-sharp-i7-land-i7-btn" class="nav-btn">I7 – #I7 (I7)</button>
+            </div>
+            <div class="return-arrow" id="i7-sharp-i7-type-return"><span class="triangle-left"></span></div>
+            <div class="footer">
+                <div class="attribution">
+                    <p>Made by tsy</p>
+                    <p>Contact: tungsyauy@gmail.com</p>
+                </div>
+            </div>
+        </div>
+
         <!-- i° to I Type Selection Screen -->
         <div id="i-dim-to-i-type-screen" class="screen hidden">
             <h2 class="screen-title" id="i-dim-to-i-type-title">Choose i° to I Type</h2>
@@ -191,10 +225,10 @@
         </div>
     </div>
     
-    <script src="data.js?v=1.8"></script>
+    <script src="data.js?v=1.17"></script>
     <script src="music-utils.js?v=1.8"></script>
-    <script src="phrase-generator.js?v=2.6"></script>
-    <script src="app.js?v=1.9"></script>
+    <script src="phrase-generator.js?v=3.2"></script>
+    <script src="app.js?v=2.2"></script>
     
     <!-- Test script to verify arrays are loaded correctly -->
     <script>

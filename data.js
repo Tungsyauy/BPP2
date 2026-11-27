@@ -199,6 +199,55 @@ const BASE_MAJOR_CELLS = [
     //["Eb4","E4","A4","Ab4","G4"]
 */
 
+    ["C5", "B4", "A4", "Ab4", "G4"],
+    ["C4", "D4", "E4", "G4", "B4"],
+    ["C5", "E4", "G4", "B4", "A4"],
+    ["E4", "D4", "C4", "B3", "D4"],
+    ["E4", "G4", "B4", "A4", "G4"],
+    ["G4", "B3", "C4", "F4", "E4"],
+    ["G4", "E4", "F4", "G4", "E4"],
+    ["B4", "C5", "D5", "C#5", "C5"],
+    ["B4", "A4", "G4", "F4", "E4"],
+    ["B4", "C5", "G4", "E4", "A4"],
+    ["D4", "C4", "B3", "C4", "E4"],
+    ["D4", "B3", "C4", "D4", "B3"],
+    ["D4", "C4", "G#3", "B3", "A3"],
+    ["A4", "G4", "C4", "F4", "E4"],
+    ["A4", "G#4", "G4", "F4", "E4"],
+    ["A4", "E4", "C4", "A3", "D4"],
+
+    ["Eb4", "E4", "F4", "F#4", "G4"],
+    ["Eb4", "E4", "G4", "F4", "E4"],
+    ["Eb4", "E4", "D4", "C#4", "C4"], //16th
+    ["Eb4", "E4", "A4", "Ab4", "G4"],
+    ["Eb4", "E4", "B3", "D4", "C4"], 
+    ["Eb4", "E4", "F4", "Eb4", "E4"],
+    ["Eb4", "E4", "C4", "A3", "C4"],
+
+
+    
+];
+
+// Major cells allowed only on the left side of the phrase (short major: 1st cell;
+// long major: 1st–3rd cells from the left). Must not appear in the rightmost cell slot.
+const BASE_MAJOR_CELLS_LEFT = [
+
+    ["D4", "C4", "B3", "C4", "Eb4"],
+    ["B4", "A4", "G4", "F4", "Eb4"],
+    ["C5", "Bb4", "G4", "F4", "Eb4"],
+    ["G4", "A4", "C5", "D5", "Eb5"],
+    ["C4", "D4", "A3", "C4", "Eb4"], //16th
+
+    ["G4", "A4", "C5", "Eb5", "B4"]
+
+];
+
+// Major cells allowed only on the right side (short major: 2nd/right cell;
+// long major: 4th/rightmost cell). Must not appear in left-side slots.
+const BASE_MAJOR_CELLS_RIGHT = [
+    ["E4", "C4", "A3", "G3", "C4"],
+
+    ["G4", "F4", "E4", "D4", "B3"],
 ];
 
 // Base cells for major resolution (C dominant resolving to F major)
@@ -266,6 +315,14 @@ const BASE_MINOR_B_CELLS_ORIGINAL = [
     ["A4", "C5", "B4", "A4", "G#4"],
     ["F4", "D4", "B3", "A3", "G#3"],
     ["B4", "F4", "A4", "G4", "G#4"],
+
+
+
+    //2026.1125
+    ["G4", "F4", "E4", "D4", "B3"],
+    ["F4", "E4", "Eb4", "E4", "G4"],
+    ["F4", "G4", "E4", "B3", "D4"],
+    ["E3", "E4", "B3", "D4", "C4"],
 ];
 
 // Base cells for minor phrases (will be initialized with original + BASE_CELLS down a perfect fourth)
@@ -320,11 +377,69 @@ const BASE_MINOR_C_CELLS = [
     //["E3", "F3", "E3", "D3", "C3"],
     ["E3", "B2", "D3", "E3", "C3"],
 
-    ["D4", "C4", "B3", "A3", "C4"],
+    //["D4", "C4", "B3", "A3", "C4"],
 
     ["E4", "B3", "C4", "D4", "x"],
     ["B3", "E4", "B3", "D4", "x"],
 ];
+
+// IV7 – I7 family (in C)
+const BASE_HSUP_RES_CELLS = [
+    ["F4", "A3", "C4", "Eb4", "E4"],
+    ["A4", "G4", "D4", "F4", "E4"],
+    ["C5", "Ab4", "G4", "F4", "E4"],
+    ["Eb4", "F#4", "F4", "Eb4", "E4"],
+    ["G4", "D4", "F4", "Eb4", "E4"],
+    ["D4", "F4", "D4", "Eb4", "E4"],
+];
+
+const BASE_IV7_CELLS = [
+    ["F4", "E4", "Eb4", "F4", "G4"],
+    ["C4", "Ab4", "F4", "F#4", "G4"],
+    ["D5", "C5", "Ab4", "C5", "G4"],
+    ["F#4", "A4", "Ab4", "F#4", "G4"],
+    ["F#4", "A4", "C5", "Eb5", "E5"],
+    ["F#5", "A4", "C5", "Eb5", "E5"],
+];
+
+const BASE_IV7_CELLS2 = [
+    ["A4", "C4", "Eb4", "F4", "F#4"],
+    ["A3", "C4", "Eb4", "F4", "F#4"],
+    ["D4", "F4", "D4", "Eb4", "F#4"],
+    ["G4", "Eb4", "F4", "F#4", "x"],
+    ["F4", "D4", "Eb4", "F#4", "x"],
+];
+
+// Extra left cells for IV7 – #IV° – I7 short only
+const IV7_IV_SHARP_I7_SHORT_LEFT_EXTRA = [
+    ["E4", "G4", "Bb4", "C5", "C#5"],
+    ["E5", "G4", "Bb4", "C5", "C#5"],
+];
+
+const BASE_II7_CELLS = [
+    ["D4", "A3", "C4", "Bb3", "B3"],
+    ["F#4", "D5", "A4", "C5", "B4"],
+    ["A4", "C5", "A4", "Bb4", "B4"],
+    ["C4", "D4", "E4", "C4", "B3"],
+    ["E5", "D5", "A4", "C5", "B4"],
+    ["B4", "A4", "D5", "C5", "B4"],
+];
+
+const BASE_STARTING_ON_7TH = [
+    ["Bb4", "D5", "A4", "G4", "C5"],
+    ["Bb3", "C4", "D4", "F4", "E4"],
+    ["Bb4", "D4", "F4", "G4", "E4"],
+    ["Bb4", "F#4", "A4", "Ab4", "G4"],
+    ["Bb4", "F4", "F#4", "A4", "G4"],
+    ["Bb3", "D4", "F#4", "A4", "Bb4"],
+    ["Bb4", "F#4", "A4", "G4", "D4"],
+    ["Bb4", "D4", "Eb4", "E4", "A4"],
+    ["Bb4", "F5", "D5", "Bb4", "A4"],
+    ["Bb3", "C4", "D4", "F#4", "A4"],
+];
+
+// Excluded from HSUP ∪ IV7 for IV7 – #IV° – I7 variants
+const HSUP_IV7_EXCLUDED_CELL = ["G4", "D4", "F4", "Eb4", "E4"];
 
 // Base turnaround cells
 const BASE_TURNAROUND_CELLS_1 = [
@@ -417,7 +532,32 @@ window.CELLS = [...BASE_CELLS];
 window.CELLS2 = [...BASE_CELLS, ...BASE_CELLS2_ADDITIONAL];
 window.CELLS2_ADDITIONAL = [...BASE_CELLS2_ADDITIONAL];
 window.MAJOR_CELLS = [...BASE_MAJOR_CELLS];
-window.MAJOR_RESOLUTION_CELLS = [...BASE_MAJOR_RESOLUTION_CELLS];
+window.MAJOR_CELLS_LEFT = [...BASE_MAJOR_CELLS_LEFT];
+window.MAJOR_CELLS_RIGHT = [...BASE_MAJOR_CELLS_RIGHT];
+window.HSUP_RES_CELLS = [...BASE_HSUP_RES_CELLS];
+window.IV7_CELLS = [...BASE_IV7_CELLS];
+window.II7_CELLS = [...BASE_II7_CELLS];
+window.STARTING_ON_7TH = [...BASE_STARTING_ON_7TH];
+
+function majorCellKey(cell) {
+    return cell.join(' ');
+}
+
+/** Left slots: MAJOR_CELLS (excl. right-only) ∪ MAJOR_CELLS_LEFT (excl. right-only) */
+window.getMajorCellsForLeftPositions = function getMajorCellsForLeftPositions() {
+    const rightOnlyKeys = new Set(window.MAJOR_CELLS_RIGHT.map(majorCellKey));
+    const fromMajor = window.MAJOR_CELLS.filter(cell => !rightOnlyKeys.has(majorCellKey(cell)));
+    const leftExtras = window.MAJOR_CELLS_LEFT.filter(cell => !rightOnlyKeys.has(majorCellKey(cell)));
+    return [...fromMajor, ...leftExtras];
+};
+
+/** Rightmost slots: MAJOR_CELLS (excl. left-only) ∪ MAJOR_CELLS_RIGHT (excl. left-only) */
+window.getMajorCellsForRightPositions = function getMajorCellsForRightPositions() {
+    const leftOnlyKeys = new Set(window.MAJOR_CELLS_LEFT.map(majorCellKey));
+    const fromMajor = window.MAJOR_CELLS.filter(cell => !leftOnlyKeys.has(majorCellKey(cell)));
+    const rightExtras = window.MAJOR_CELLS_RIGHT.filter(cell => !leftOnlyKeys.has(majorCellKey(cell)));
+    return [...fromMajor, ...rightExtras];
+};
 
 
 
@@ -632,6 +772,45 @@ function initializeTransposedCells() {
     // Update the global MINOR_B_CELLS reference
     MINOR_B_CELLS = window.MINOR_B_CELLS;
     
+    const hsupIv7Combined = [...BASE_HSUP_RES_CELLS, ...BASE_IV7_CELLS];
+    const excludeKey = HSUP_IV7_EXCLUDED_CELL.join(' ');
+    window.HSUP_IV7_CELLS = hsupIv7Combined;
+    window.HSUP_IV7_CELLS_FILTERED = hsupIv7Combined.filter(c => c.join(' ') !== excludeKey);
+    window.IV7_CELLS2 = [...BASE_IV7_CELLS2];
+
+    const cellsUp5Base = transposeCells(BASE_CELLS, 5, "C");
+    const baseCellsFirstNoteEOrG = BASE_CELLS.filter(cell => {
+        const pc = cell[0].slice(0, -1);
+        return pc === "E" || pc === "G";
+    });
+    const cellsUp5FromEG = transposeCells(baseCellsFirstNoteEOrG, 5, "C");
+    // Short left: BASE_CELLS ↑5 only (E/G before transpose); not IV7_CELLS2
+    window.CELLS_up5_IV7_IV_SHARP_SHORT_LEFT = [
+        ...cellsUp5FromEG,
+        ...IV7_IV_SHARP_I7_SHORT_LEFT_EXTRA
+    ];
+    const baseCellsNotGStart = BASE_CELLS.filter(cell => cell[0].slice(0, -1) !== "G");
+    const iv7Cells2NotGStart = BASE_IV7_CELLS2.filter(cell => cell[0].slice(0, -1) !== "G");
+    const cellsUp5AndIv7Cells2 = [
+        ...transposeCells(baseCellsNotGStart, 5, "C"),
+        ...iv7Cells2NotGStart
+    ];
+    window.CELLS_up5_AND_IV7_CELLS2_NO_BB = cellsUp5AndIv7Cells2.filter(
+        cell => !cell.some(note => note !== "x" && note !== "X" && note.includes("Bb"))
+    );
+    window.HSUP_RES_CELLS_down3 = transposeCells(BASE_HSUP_RES_CELLS, -3, "C");
+    window.HSUP_RES_CELLS_down4 = transposeCells(BASE_HSUP_RES_CELLS, -4, "C");
+    window.HSUP_RES_CELLS_down5 = transposeCells(BASE_HSUP_RES_CELLS, -5, "C");
+    window.II7_CELLS_down1 = transposeCells(BASE_II7_CELLS, -1, "C");
+    window.STARTING_ON_7TH_up1 = transposeCells(BASE_STARTING_ON_7TH, 1, "C");
+    window.CELLS_AND_STARTING_ON_7TH = [...BASE_CELLS, ...BASE_STARTING_ON_7TH];
+    window.HSUP_DOWN4_AND_CELLS_UP1 = [
+        ...window.HSUP_RES_CELLS_down4,
+        ...window.CELLS_up1
+    ];
+
+    console.log('IV7-I7 transposed cell sets initialized');
+
     console.log('Transposed cell sets initialized successfully');
     
     // Also make them available as global constants for backward compatibility
@@ -661,6 +840,8 @@ const KEYS = window.KEYS;
 const KEY_CHORD_MAP = window.KEY_CHORD_MAP;
 const CELLS = window.CELLS;
 const MAJOR_CELLS = window.MAJOR_CELLS;
+const MAJOR_CELLS_LEFT = window.MAJOR_CELLS_LEFT;
+const MAJOR_CELLS_RIGHT = window.MAJOR_CELLS_RIGHT;
 const MAJOR_RESOLUTION_CELLS = window.MAJOR_RESOLUTION_CELLS;
 // MINOR_B_CELLS will be updated after initializeTransposedCells() is called
 let MINOR_B_CELLS = window.MINOR_B_CELLS;
@@ -894,6 +1075,62 @@ window.KEY_CHORD_MAP = {
         "Eb": "Ab – Abm –",
         "Bb": "Eb – Ebm –",
         "F": "Bb – Bbm –"
+    },
+    "iv7_iv_sharp_i7": {
+        "C": "IV7 – #IV° – I7",
+        "G": "IV7 – #IV° – I7",
+        "D": "IV7 – #IV° – I7",
+        "A": "IV7 – #IV° – I7",
+        "E": "IV7 – #IV° – I7",
+        "B": "IV7 – #IV° – I7",
+        "F#": "IV7 – #IV° – I7",
+        "Db": "IV7 – #IV° – I7",
+        "Ab": "IV7 – #IV° – I7",
+        "Eb": "IV7 – #IV° – I7",
+        "Bb": "IV7 – #IV° – I7",
+        "F": "IV7 – #IV° – I7"
+    },
+    "i7_sharp_i7_hash": {
+        "C": "I7 – #I7",
+        "G": "I7 – #I7",
+        "D": "I7 – #I7",
+        "A": "I7 – #I7",
+        "E": "I7 – #I7",
+        "B": "I7 – #I7",
+        "F#": "I7 – #I7",
+        "Db": "I7 – #I7",
+        "Ab": "I7 – #I7",
+        "Eb": "I7 – #I7",
+        "Bb": "I7 – #I7",
+        "F": "I7 – #I7"
+    },
+    "i7_sharp_i7_ii7": {
+        "C": "I7 – #I7 (II7)",
+        "G": "I7 – #I7 (II7)",
+        "D": "I7 – #I7 (II7)",
+        "A": "I7 – #I7 (II7)",
+        "E": "I7 – #I7 (II7)",
+        "B": "I7 – #I7 (II7)",
+        "F#": "I7 – #I7 (II7)",
+        "Db": "I7 – #I7 (II7)",
+        "Ab": "I7 – #I7 (II7)",
+        "Eb": "I7 – #I7 (II7)",
+        "Bb": "I7 – #I7 (II7)",
+        "F": "I7 – #I7 (II7)"
+    },
+    "i7_sharp_i7_i7": {
+        "C": "I7 – #I7 (I7)",
+        "G": "I7 – #I7 (I7)",
+        "D": "I7 – #I7 (I7)",
+        "A": "I7 – #I7 (I7)",
+        "E": "I7 – #I7 (I7)",
+        "B": "I7 – #I7 (I7)",
+        "F#": "I7 – #I7 (I7)",
+        "Db": "I7 – #I7 (I7)",
+        "Ab": "I7 – #I7 (I7)",
+        "Eb": "I7 – #I7 (I7)",
+        "Bb": "I7 – #I7 (I7)",
+        "F": "I7 – #I7 (I7)"
     },
     "d7_to_db": {
         "C": "II7 – bII –",
@@ -1141,7 +1378,8 @@ if (typeof window !== 'undefined') {
 // Export everything for use in other files
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
-        CELLS, CELLS2, MAJOR_CELLS, MAJOR_RESOLUTION_CELLS, MINOR_B_CELLS, MINOR_C_CELLS,
+        CELLS, CELLS2, MAJOR_CELLS, MAJOR_CELLS_LEFT, MAJOR_CELLS_RIGHT, MAJOR_RESOLUTION_CELLS, MINOR_B_CELLS, MINOR_C_CELLS,
+        getMajorCellsForLeftPositions, getMajorCellsForRightPositions,
         TURNAROUND_CELLS_1, DFB, BASE_LONG_BIIICELLS,
         KEYS, PITCH_CLASSES_SHARP, PITCH_CLASSES_FLAT, FLAT_KEYS, KEY_CHORD_MAP, 
         get_7sus4_chord_display, find_7sus4_generation_key, find_7sus4_target_key_for_display,

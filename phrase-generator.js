@@ -111,8 +111,10 @@ function initializeCyclers(phraseType) {
         // For II7 to bII, we don't need leftCycler and rightCycler as we use 4 separate positions
         // The phrase generation function handles this directly
     } else if (phraseType === "major" || phraseType === "long_major") {
-        leftCycler = new Cycler(MAJOR_CELLS);
-        rightCycler = new Cycler(MAJOR_CELLS);
+        const majorLeft = window.getMajorCellsForLeftPositions();
+        const majorRight = window.getMajorCellsForRightPositions();
+        leftCycler = new Cycler(majorLeft);
+        rightCycler = new Cycler(majorRight);
     } else if (phraseType === "7sus4" || phraseType === "long_7sus4" || 
                phraseType === "7sus4_minor" || phraseType === "7sus4_dominant" || 
                phraseType === "7sus4_half_dim" || phraseType === "7sus4_altered" ||
@@ -139,7 +141,9 @@ function initializeCyclers(phraseType) {
     } else if (phraseType === "long_major" || phraseType === "long_7sus4" || 
                phraseType === "long_7sus4_minor" || phraseType === "long_7sus4_dominant" ||
                phraseType === "long_7sus4_half_dim" || phraseType === "long_7sus4_altered") {
-        resolutionCycler = new Cycler(phraseType === "long_major" ? MAJOR_CELLS : CELLS);
+        resolutionCycler = new Cycler(
+            phraseType === "long_major" ? window.getMajorCellsForRightPositions() : CELLS
+        );
     } else {
         resolutionCycler = null;
     }
@@ -268,7 +272,12 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
         "iv7_to_iv_sharp_dim": 9,
         "long_iv7_to_iv_sharp_dim": 17,
         "iv_sharp_half_dim_to_vii7": 9,
-        "long_iv_sharp_half_dim_to_vii7": 17
+        "long_iv_sharp_half_dim_to_vii7": 17,
+        "iv7_iv_sharp_i7_short": 9,
+        "iv7_iv_sharp_i7_long": 17,
+        "long_i7_sharp_i7_hash": 17,
+        "i7_sharp_i7_ii7_long": 17,
+        "i7_sharp_i7_i7_long": 17
     };
     
     console.log('Initial keyName:', keyName);
@@ -394,6 +403,26 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
                 const result = generateLongIvSharpHalfDimToVii7Phrase(keyName);
                 phrase = result.phrase;
                 phraseLength = result.length;
+            } else if (phraseType === "iv7_iv_sharp_i7_short") {
+                const result = generateIv7IvSharpI7ShortPhrase(keyName);
+                phrase = result.phrase;
+                phraseLength = result.length;
+            } else if (phraseType === "iv7_iv_sharp_i7_long") {
+                const result = generateIv7IvSharpI7LongPhrase(keyName);
+                phrase = result.phrase;
+                phraseLength = result.length;
+            } else if (phraseType === "long_i7_sharp_i7_hash") {
+                const result = generateLongI7SharpI7HashPhrase(keyName);
+                phrase = result.phrase;
+                phraseLength = result.length;
+            } else if (phraseType === "i7_sharp_i7_ii7_long") {
+                const result = generateI7SharpI7Ii7LongPhrase(keyName);
+                phrase = result.phrase;
+                phraseLength = result.length;
+            } else if (phraseType === "i7_sharp_i7_i7_long") {
+                const result = generateI7SharpI7I7LongPhrase(keyName);
+                phrase = result.phrase;
+                phraseLength = result.length;
             } else {
                 throw new Error(`Unknown phrase type: ${phraseType}`);
             }
@@ -412,6 +441,12 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
             }
             // For iv_iv: uses pre-transposed cells, so only basic key transposition
             else if (phraseType === "iv_iv" || phraseType === "short_iv_iv") {
+                transpositionSemitones = keySemitones;
+            }
+            else if (phraseType === "iv7_iv_sharp_i7_short" ||
+                     phraseType === "iv7_iv_sharp_i7_long" || phraseType === "long_i7_sharp_i7_hash" ||
+                     phraseType === "i7_sharp_i7_ii7_long" ||
+                     phraseType === "i7_sharp_i7_i7_long") {
                 transpositionSemitones = keySemitones;
             }
             
@@ -525,9 +560,10 @@ function generate7sus4Phrase(keyName) {
 function generateMajorPhrase(keyName) {
     const leftCell = leftCycler.nextItem();
     const lastNoteLeft = getCellLastPitchClass(leftCell); // Remove octave
+    const majorRightCells = window.getMajorCellsForRightPositions();
     
-    // Find compatible right cells
-    const compatibleRight = MAJOR_CELLS.filter(cell => cell[0].slice(0, -1) === lastNoteLeft);
+    // Find compatible right cells (left-only cells never appear on the right)
+    const compatibleRight = majorRightCells.filter(cell => cell[0].slice(0, -1) === lastNoteLeft);
     
     let rightCell;
     if (compatibleRight.length > 0) {
@@ -551,8 +587,9 @@ function generateLongMajorPhrase(keyName) {
     let attempts = 0;
     
     while (attempts < maxAttempts) {
-        let phrase = rightCycler.nextItem();  // Start with a major cell
-        const cellSets = [MAJOR_CELLS, MAJOR_CELLS, MAJOR_CELLS];  // Three additional cells
+        let phrase = rightCycler.nextItem();  // Rightmost cell — left-only pool excluded
+        const majorLeftCells = window.getMajorCellsForLeftPositions();
+        const cellSets = [majorLeftCells, majorLeftCells, majorLeftCells];  // Left three positions
         let validPhrase = true;
         let usedCells = new Set(); // Track used cells to avoid duplicates
         usedCells.add(phrase.join(' ')); // Add the initial cell
@@ -2593,6 +2630,138 @@ function generateLongIvSharpHalfDimToVii7Phrase(keyName) {
     }
     
     throw new Error("Failed to generate a valid long_iv_sharp_half_dim_to_vii7 phrase after maximum attempts");
+}
+
+// --- IV7 – I7 family helpers ---
+function cellsCompatibleWithPhraseStart(cellSet, phrase) {
+    const firstNoteCurrent = phrase[0].slice(0, -1);
+    return cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
+}
+
+function generateShortFromRightLeftPools(rightPool, leftPool, errorLabel) {
+    if (!rightPool?.length || !leftPool?.length) {
+        throw new Error(`Missing cell pools for ${errorLabel}`);
+    }
+    const rightCycler = new Cycler(rightPool);
+    const maxAttempts = Math.max(100, rightPool.length * 5);
+    for (let attempts = 0; attempts < maxAttempts; attempts++) {
+        let phrase = rightCycler.nextItem();
+        const compatible = cellsCompatibleWithPhraseStart(leftPool, phrase);
+        if (!compatible.length) continue;
+        const leftCell = new Cycler(compatible).nextItem();
+        phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+        if (phrase.length === 9) {
+            return { phrase, length: phrase.length };
+        }
+    }
+    throw new Error(`Failed to generate a valid ${errorLabel} short phrase`);
+}
+
+function generateLongFromRightAndLeftSets(rightPool, leftSets, errorLabel, targetLengths = [17], maxAttemptsOverride) {
+    if (!rightPool?.length || !leftSets?.length) {
+        throw new Error(`Missing cell pools for ${errorLabel}`);
+    }
+    const targets = Array.isArray(targetLengths) ? targetLengths : [targetLengths];
+    const rightCycler = new Cycler(rightPool);
+    const maxAttempts = maxAttemptsOverride ?? Math.max(100, rightPool.length * 5);
+    for (let attempts = 0; attempts < maxAttempts; attempts++) {
+        let phrase = rightCycler.nextItem();
+        let validPhrase = true;
+        for (const cellSet of leftSets) {
+            const compatible = cellsCompatibleWithPhraseStart(cellSet, phrase);
+            if (!compatible.length) {
+                validPhrase = false;
+                break;
+            }
+            const leftCell = compatible[Math.floor(Math.random() * compatible.length)];
+            phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+        }
+        if (validPhrase && targets.includes(phrase.length)) {
+            return { phrase, length: phrase.length };
+        }
+    }
+    throw new Error(`Failed to generate a valid ${errorLabel} long phrase`);
+}
+
+function requireIv7Pools() {
+    if (!window.CELLS_up5 || !window.HSUP_IV7_CELLS) {
+        throw new Error('IV7-I7 cell sets not initialized (run initializeTransposedCells)');
+    }
+}
+
+function generateIv7IvSharpI7ShortPhrase() {
+    requireIv7Pools();
+    const leftPool = window.CELLS_up5_IV7_IV_SHARP_SHORT_LEFT;
+    if (!leftPool?.length) {
+        throw new Error('CELLS_up5_IV7_IV_SHARP_SHORT_LEFT not initialized or empty');
+    }
+    return generateShortFromRightLeftPools(
+        window.HSUP_IV7_CELLS_FILTERED,
+        leftPool,
+        'iv7_iv_sharp_i7'
+    );
+}
+
+function generateIv7IvSharpI7LongPhrase() {
+    requireIv7Pools();
+    const up5 = window.CELLS_up5;
+    const secondFromRight = window.CELLS_up5_AND_IV7_CELLS2_NO_BB;
+    if (!secondFromRight?.length) {
+        throw new Error('CELLS_up5_AND_IV7_CELLS2_NO_BB not initialized or empty');
+    }
+    return generateLongFromRightAndLeftSets(
+        window.HSUP_IV7_CELLS_FILTERED,
+        [secondFromRight, up5, up5],
+        'iv7_iv_sharp_i7',
+        [17],
+        Math.max(2000, window.HSUP_IV7_CELLS_FILTERED.length * 80)
+    );
+}
+
+function generateLongI7SharpI7HashPhrase() {
+    requireIv7Pools();
+    if (!window.HSUP_DOWN4_AND_CELLS_UP1 || !window.CELLS_AND_STARTING_ON_7TH ||
+        !window.HSUP_RES_CELLS_down5 || !window.STARTING_ON_7TH_up1) {
+        throw new Error('I7-#I7 hash cell sets not initialized');
+    }
+    return generateLongFromRightAndLeftSets(
+        window.HSUP_DOWN4_AND_CELLS_UP1,
+        [
+            window.STARTING_ON_7TH_up1,
+            window.HSUP_RES_CELLS_down5,
+            window.CELLS_AND_STARTING_ON_7TH
+        ],
+        'long_i7_sharp_i7_hash'
+    );
+}
+
+function generateI7SharpI7Ii7LongPhrase() {
+    requireIv7Pools();
+    return generateLongFromRightAndLeftSets(
+        window.HSUP_RES_CELLS_down4,
+        [
+            window.STARTING_ON_7TH_up1,
+            window.HSUP_RES_CELLS_down5,
+            window.CELLS_AND_STARTING_ON_7TH
+        ],
+        'i7_sharp_i7_ii7'
+    );
+}
+
+function generateI7SharpI7I7LongPhrase() {
+    requireIv7Pools();
+    if (!window.II7_CELLS_down1) {
+        throw new Error('II7_CELLS_down1 not initialized');
+    }
+    return generateLongFromRightAndLeftSets(
+        window.II7_CELLS_down1,
+        [
+            window.STARTING_ON_7TH_up1,
+            window.HSUP_RES_CELLS_down5,
+            window.CELLS_AND_STARTING_ON_7TH
+        ],
+        'i7_sharp_i7_i7'
+    );
 }
 
 // Test function to verify long cells are available

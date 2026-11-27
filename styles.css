@@ -435,7 +435,8 @@ body {
     align-items: center;
 }
 
-.i-dim-type-grid {
+.i-dim-type-grid,
+.iv7-i7-type-grid {
     display: grid;
     grid-template-columns: 1fr;
     gap: clamp(16px, 2.5vw, 20px);
@@ -1232,6 +1233,7 @@ body {
         .twentyfive-type-grid,
         .biii-type-grid,
         .i-dim-type-grid,
+        .iv7-i7-type-grid,
         .length-grid {
             margin-top: -80px !important;
         }
