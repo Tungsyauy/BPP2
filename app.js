@@ -1,8 +1,11 @@
 // app.js - Main application logic for the Bebop Practice Program
 
 // Application state
+let skipHistoryPush = false;
+
 let appState = {
-    currentScreen: 'mode',
+    currentScreen: null,
+    screenHistory: [],
     mode: null,              // 'random' or 'designate'
     selectedKey: null,       // Selected key for designate mode
     phraseType: null,        // Selected phrase type
@@ -100,7 +103,16 @@ function initializeApp() {
     // Initialize orientation detection
     currentOrientation = window.orientation || 0;
     
-    showScreen('mode');
+    showScreen('mode', { recordHistory: false });
+}
+
+function navigateBack() {
+    if (!appState.screenHistory.length) {
+        return;
+    }
+    const previous = appState.screenHistory.pop();
+    skipHistoryPush = true;
+    showScreen(previous, { recordHistory: false });
 }
 
 function setupEventListeners() {
@@ -154,8 +166,14 @@ function setupEventListeners() {
         showScreen('iv7-i7-type');
     });
 
-    document.getElementById('iv7-i7-type-return').addEventListener('click', () => showScreen('phrase-type'));
-    document.getElementById('i7-sharp-i7-type-return').addEventListener('click', () => showScreen('iv7-i7-type'));
+    document.getElementById('biii-to-ii-btn').addEventListener('click', () => {
+        appState.phraseType = 'biii_to_ii';
+        appState.length = 'long';
+        navigateToGenerator();
+    });
+
+    document.getElementById('iv7-i7-type-return').addEventListener('click', navigateBack);
+    document.getElementById('i7-sharp-i7-type-return').addEventListener('click', navigateBack);
 
     document.getElementById('iv7-iv-sharp-i7-btn').addEventListener('click', () => {
         appState.phraseType = 'iv7_iv_sharp_i7';
@@ -254,62 +272,22 @@ function setupEventListeners() {
         toggleButton.addEventListener('click', handleTogglePhrase);
     }
 
-    // Return arrows - mode-return now goes to main page via HTML link
-    document.getElementById('key-return').addEventListener('click', () => showScreen('mode'));
-    document.getElementById('phrase-type-return').addEventListener('click', () => {
-        if (appState.mode === 'designate') {
-            showScreen('key');
-        } else {
-            showScreen('mode');
-        }
-    });
-    document.getElementById('chord-type-return').addEventListener('click', () => showScreen('phrase-type'));
-    document.getElementById('25-type-return').addEventListener('click', () => showScreen('phrase-type'));
-    document.getElementById('tritone-sub-25-type-return').addEventListener('click', () => showScreen('25-type'));
-    document.getElementById('biii-to-ii-type-return').addEventListener('click', () => showScreen('phrase-type'));
-    document.getElementById('i-dim-to-i-type-return').addEventListener('click', () => showScreen('phrase-type'));
-            document.getElementById('length-return').addEventListener('click', () => {
-            if (appState.phraseType === '7sus4') {
-                showScreen('chord-type');
-            } else if (appState.phraseType === 'major_25' || appState.phraseType === 'minor_25' || appState.phraseType === 'backdoor_25' || appState.phraseType === 'tritone_sub_25_major' || appState.phraseType === 'tritone_sub_25_minor' || appState.phraseType === 'd7_to_db') {
-                showScreen('25-type');
-            } else if (appState.phraseType === 'iii_to_biii' || appState.phraseType === 'biii_to_ii_old') {
-                showScreen('biii-to-ii-type');
-            } else if (appState.phraseType === 'iv7_to_iv_sharp_dim' || appState.phraseType === 'iv_sharp_half_dim_to_vii7') {
-                showScreen('i-dim-to-i-type');
-            } else if (appState.phraseType === 'iv7_iv_sharp_i7') {
-                showScreen('iv7-i7-type');
-            } else if (appState.phraseType === 'i7_sharp_i7_hash') {
-                showScreen('i7-sharp-i7-type');
-            } else {
-                showScreen('phrase-type');
-            }
-        });
-            document.getElementById('phrase-generator-return').addEventListener('click', () => {
-                    if (appState.phraseType === '7sus4' || appState.phraseType === 'major' || 
-            appState.phraseType === 'major_25' || appState.phraseType === 'minor_25' ||
-            appState.phraseType === 'iii_to_biii' || appState.phraseType === 'biii_to_ii_old' || appState.phraseType === 'backdoor_25' ||
-            appState.phraseType === 'iv_iv' ||
-            appState.phraseType === 'iv7_to_iv_sharp_dim' || appState.phraseType === 'iv_sharp_half_dim_to_vii7' ||
-            appState.phraseType === 'long_iv_sharp_half_dim_to_vii7' ||
-            appState.phraseType === 'iv7_iv_sharp_i7' ||
-            appState.phraseType === 'i7_sharp_i7_hash') {
-                showScreen('length');
-            } else if (appState.phraseType === 'i7_sharp_i7_ii7' || appState.phraseType === 'i7_sharp_i7_i7') {
-                showScreen('i7-sharp-i7-type');
-            } else {
-                showScreen('phrase-type');
-            }
-        });
+    // Return arrows (mode-return uses link to index.html)
+    document.getElementById('key-return').addEventListener('click', navigateBack);
+    document.getElementById('phrase-type-return').addEventListener('click', navigateBack);
+    document.getElementById('chord-type-return').addEventListener('click', navigateBack);
+    document.getElementById('25-type-return').addEventListener('click', navigateBack);
+    document.getElementById('tritone-sub-25-type-return').addEventListener('click', navigateBack);
+    document.getElementById('biii-to-ii-type-return').addEventListener('click', navigateBack);
+    document.getElementById('i-dim-to-i-type-return').addEventListener('click', navigateBack);
+    document.getElementById('length-return').addEventListener('click', navigateBack);
+    document.getElementById('phrase-generator-return').addEventListener('click', navigateBack);
 
     // Keyboard navigation (PC mode)
-    // Escape, Delete, or Backspace keys act as backward navigation
     document.addEventListener('keydown', handleKeyPress);
 }
 
 // Handle keyboard input for PC mode
-// Escape, Delete, or Backspace keys act as backward navigation
-// Enter or Space keys control phrase display in phrase generator
 function handleKeyPress(event) {
     if (event.key === 'Escape' || event.key === 'Delete' || event.key === 'Backspace') {
         handleBackNavigation();
@@ -326,102 +304,29 @@ function handleKeyPress(event) {
 
 function handleBackNavigation() {
     console.log('Back navigation triggered from screen:', appState.currentScreen);
-    
-    switch (appState.currentScreen) {
-        case 'welcome':
-            console.log('Already at welcome screen, no navigation needed');
-            return;
-        case 'mode':
-            console.log('Navigating from mode to welcome');
-            showScreen('welcome');
-            break;
-        case 'key':
-            console.log('Navigating from key to mode');
-            showScreen('mode');
-            break;
-        case 'phrase-type':
-            if (appState.mode === 'designate') {
-                console.log('Navigating from phrase-type to key (designate mode)');
-                showScreen('key');
-            } else {
-                console.log('Navigating from phrase-type to mode (random mode)');
-                showScreen('mode');
-            }
-            break;
-        case 'chord-type':
-            console.log('Navigating from chord-type to phrase-type');
-            showScreen('phrase-type');
-            break;
-        case '25-type':
-            console.log('Navigating from 25-type to phrase-type');
-            showScreen('phrase-type');
-            break;
-        case 'biii-to-ii-type':
-            console.log('Navigating from biii-to-ii-type to phrase-type');
-            showScreen('phrase-type');
-            break;
-        case 'i-dim-to-i-type':
-            console.log('Navigating from i-dim-to-i-type to phrase-type');
-            showScreen('phrase-type');
-            break;
-        case 'iv7-i7-type':
-            console.log('Navigating from iv7-i7-type to phrase-type');
-            showScreen('phrase-type');
-            break;
-        case 'i7-sharp-i7-type':
-            console.log('Navigating from i7-sharp-i7-type to iv7-i7-type');
-            showScreen('iv7-i7-type');
-            break;
-        case 'tritone-sub-25-type':
-            console.log('Navigating from tritone-sub-25-type to 25-type');
-            showScreen('25-type');
-            break;
-        case 'length':
-            if (appState.phraseType === '7sus4') {
-                console.log('Navigating from length to chord-type (7sus4)');
-                showScreen('chord-type');
-            } else if (appState.phraseType === 'iv7_iv_sharp_i7') {
-                showScreen('iv7-i7-type');
-            } else {
-                console.log('Navigating from length to phrase-type (non-7sus4)');
-                showScreen('phrase-type');
-            }
-            break;
-        case 'phrase-generator':
-            if (appState.phraseType === '7sus4' || appState.phraseType === 'major' || 
-                appState.phraseType === 'major_25' || appState.phraseType === 'minor_25' ||
-                appState.phraseType === 'iv_iv' ||
-                appState.phraseType === 'iv7_iv_sharp_i7') {
-                console.log('Navigating from phrase-generator to length');
-                showScreen('length');
-            } else if (appState.phraseType === 'i7_sharp_i7_hash' ||
-                appState.phraseType === 'i7_sharp_i7_ii7' || appState.phraseType === 'i7_sharp_i7_i7') {
-                showScreen('i7-sharp-i7-type');
-            } else if (appState.phraseType === 'tritone_sub_25_major' || appState.phraseType === 'tritone_sub_25_minor' || appState.phraseType === 'd7_to_db') {
-                console.log('Navigating from phrase-generator to 25-type');
-                showScreen('25-type');
-            } else {
-                console.log('Navigating from phrase-generator to phrase-type');
-                showScreen('phrase-type');
-            }
-            break;
-        default:
-            console.log('Unknown screen for back navigation:', appState.currentScreen);
-            break;
-    }
+    navigateBack();
 }
 
-function showScreen(screenName) {
-    // Hide all screens
+function showScreen(screenName, options = {}) {
+    const recordHistory = options.recordHistory !== false;
+    if (recordHistory && !skipHistoryPush &&
+        appState.currentScreen && appState.currentScreen !== screenName) {
+        appState.screenHistory.push(appState.currentScreen);
+    }
+    skipHistoryPush = false;
+
     document.querySelectorAll('.screen').forEach(screen => {
         screen.classList.add('hidden');
     });
 
-    // Show the target screen
-    document.getElementById(screenName + '-screen').classList.remove('hidden');
+    const screenEl = document.getElementById(screenName + '-screen');
+    if (!screenEl) {
+        console.error('Unknown screen:', screenName);
+        return;
+    }
+    screenEl.classList.remove('hidden');
     appState.currentScreen = screenName;
 
-    // Update screen titles based on current state
     updateScreenTitles();
 }
 
@@ -521,25 +426,32 @@ function getPhraseTypeDisplay(phraseType) {
         case 'long_iv7_to_iv_sharp_dim': return 'IV7 to #iv°';
         case 'iv_sharp_half_dim_to_vii7': return '#ivø7 to VII7';
         case 'long_iv_sharp_half_dim_to_vii7': return '#ivø7 to VII7';
-        case 'iv7_iv_sharp_i7': return 'IV7 – #IV° – I7';
-        case 'i7_sharp_i7_hash': return 'I7 – #I7';
-        case 'i7_sharp_i7_ii7': return 'I7 – #I7 (II7)';
-        case 'i7_sharp_i7_i7': return 'I7 – #I7 (I7)';
+        case 'iv7_iv_sharp_i7': return 'IV7 – I7';
+        case 'i7_sharp_i7_hash': return 'I7 – #I7 – (#I7)';
+        case 'i7_sharp_i7_ii7': return 'I7 – #I7 – (II7)';
+        case 'i7_sharp_i7_i7': return 'I7 – #I7 – (I7)';
+        case 'biii_to_ii': return 'biii° – ii';
         case '7sus4': return getChordTypeDisplay(appState.chordType);
         default: return phraseType;
     }
 }
 
 function getChordProgressionDisplayForTitle(phraseType, key) {
-    // For phrase types that have specific chord progressions, use them
     if (phraseType === 'iv7_to_iv_sharp_dim' || phraseType === 'long_iv7_to_iv_sharp_dim') {
         return getIV7ToIvSharpDimChordProgression(key);
     } else if (phraseType === 'iv_sharp_half_dim_to_vii7' || phraseType === 'long_iv_sharp_half_dim_to_vii7') {
         return getIvSharpHalfDimToVii7ChordProgression(key);
     } else if (phraseType === 'd7_to_db') {
         return window.KEY_CHORD_MAP["d7_to_db"][key];
+    } else if (phraseType === 'iv7_iv_sharp_i7') {
+        return getIv7IvSharpI7ChordProgression(key);
+    } else if (phraseType === 'i7_sharp_i7_hash') {
+        return getI7SharpI7HashChordProgression(key);
+    } else if (phraseType === 'i7_sharp_i7_ii7') {
+        return getI7SharpI7Ii7ChordProgression(key);
+    } else if (phraseType === 'i7_sharp_i7_i7') {
+        return getI7SharpI7I7ChordProgression(key);
     }
-    // For other phrase types, fall back to the regular display
     return getPhraseTypeDisplay(phraseType);
 }
 
@@ -955,6 +867,8 @@ function getFinalPhraseType(useRandomCycling = false) {
         return 'i7_sharp_i7_ii7_long';
     } else if (appState.phraseType === 'i7_sharp_i7_i7') {
         return 'i7_sharp_i7_i7_long';
+    } else if (appState.phraseType === 'biii_to_ii') {
+        return 'biii_to_ii';
             } else if (appState.phraseType === 'iv7_to_iv_sharp_dim') {
             return appState.length === 'short' ? 'iv7_to_iv_sharp_dim' : 'long_iv7_to_iv_sharp_dim';
         } else if (appState.phraseType === 'iv_sharp_half_dim_to_vii7') {
@@ -1071,6 +985,8 @@ function getKeyDisplayText(phraseType, selectedKey, generatedKey) {
             return window.KEY_CHORD_MAP["d7_to_db"][selectedKey];
         } else if (phraseType === "iv_iv" || phraseType === "short_iv_iv") {
             return window.KEY_CHORD_MAP["iv_iv"][selectedKey];
+        } else if (phraseType === "biii_to_ii") {
+            return getBiiiToIiChordProgression(selectedKey);
         } else if (iv7FamilyChordMapKey(phraseType)) {
             return getIv7FamilyChordDisplay(phraseType, selectedKey);
         } else if (phraseType.includes("major")) {
@@ -1141,6 +1057,8 @@ function getKeyDisplayText(phraseType, selectedKey, generatedKey) {
             return window.KEY_CHORD_MAP["d7_to_db"][generatedKey];
         } else if (phraseType === "iv_iv" || phraseType === "short_iv_iv") {
             return window.KEY_CHORD_MAP["iv_iv"][generatedKey];
+        } else if (phraseType === "biii_to_ii") {
+            return getBiiiToIiChordProgression(generatedKey);
         } else if (iv7FamilyChordMapKey(phraseType)) {
             return getIv7FamilyChordDisplay(phraseType, generatedKey);
         } else {
@@ -1160,19 +1078,79 @@ function iv7FamilyChordMapKey(phraseType) {
 
 function getIv7FamilyChordDisplay(phraseType, key) {
     const mapKey = iv7FamilyChordMapKey(phraseType);
-    if (mapKey && window.KEY_CHORD_MAP[mapKey] && window.KEY_CHORD_MAP[mapKey][key]) {
-        return window.KEY_CHORD_MAP[mapKey][key];
+    if (mapKey === 'iv7_iv_sharp_i7') {
+        return getIv7IvSharpI7ChordProgression(key);
+    }
+    if (mapKey === 'i7_sharp_i7_hash') {
+        return getI7SharpI7HashChordProgression(key);
+    }
+    if (mapKey === 'i7_sharp_i7_ii7') {
+        return getI7SharpI7Ii7ChordProgression(key);
+    }
+    if (mapKey === 'i7_sharp_i7_i7') {
+        return getI7SharpI7I7ChordProgression(key);
     }
     return `in the key of ${key}`;
 }
 
-// Old functions removed - now handled by updatePhraseDisplay and handleTogglePhrase
+function keyFromSemitones(semitones) {
+    const normalized = ((semitones % 12) + 12) % 12;
+    for (const [name, value] of Object.entries(KEYS)) {
+        if (value === normalized) return name;
+    }
+    return null;
+}
+
+function sharpDominantRootName(tonicKey) {
+    const semitones = (KEYS[tonicKey] + 1) % 12;
+    const sharpNames = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const flatNames = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const flatTonics = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb']);
+    return (flatTonics.has(tonicKey) ? flatNames : sharpNames)[semitones];
+}
+
+function getIv7IvSharpI7ChordProgression(key) {
+    const tonic = KEYS[key];
+    const ivKey = keyFromSemitones(tonic + 5);
+    if (!ivKey) return `in the key of ${key}`;
+    return `${ivKey}7 – ${key}7`;
+}
+
+function getI7SharpI7HashChordProgression(key) {
+    const sharpRoot = sharpDominantRootName(key);
+    return `${key}7 – ${sharpRoot}7 – (${sharpRoot}7)`;
+}
+
+function getI7SharpI7Ii7ChordProgression(key) {
+    const sharpRoot = sharpDominantRootName(key);
+    const iiKey = keyFromSemitones(KEYS[key] + 2);
+    if (!iiKey) return `in the key of ${key}`;
+    return `${key}7 – ${sharpRoot}7 – (${iiKey}7)`;
+}
+
+function getI7SharpI7I7ChordProgression(key) {
+    const sharpRoot = sharpDominantRootName(key);
+    return `${key}7 – ${sharpRoot}7 – (${key}7)`;
+}
+
+function chordNameForTonicOffset(tonicKey, semitoneOffset) {
+    const semitones = (KEYS[tonicKey] + semitoneOffset) % 12;
+    const sharpNames = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const flatNames = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const flatTonics = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb']);
+    return (flatTonics.has(tonicKey) ? flatNames : sharpNames)[semitones];
+}
+
+function getBiiiToIiChordProgression(key) {
+    const biii = chordNameForTonicOffset(key, 3);
+    const ii = keyFromSemitones(KEYS[key] + 2);
+    if (!ii) return window.KEY_CHORD_MAP.biii_to_ii[key] || `in the key of ${key}`;
+    return `${biii}° – ${ii}m`;
+}
 
 function getRandomKey() {
-    // Use the random key cycler for proper cycling behavior
     if (!window.random_key_cycler) {
         console.error('random_key_cycler not initialized');
-        // Fallback to a simple random key selection
         const keys = ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"];
         return keys[Math.floor(Math.random() * keys.length)];
     }

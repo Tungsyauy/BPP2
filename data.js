@@ -102,7 +102,7 @@ const BASE_CELLS = [
     ["Db5", "D5", "A4", "C5", "Bb4"],
     //["A4","Ab4","G4","F4","D4"],
     ["Bb4","D4","F4","G4","E4"],
-    ["A4","Bb4","G4","Ab4","A4"],
+    //["A4","Bb4","G4","Ab4","A4"],
     ["C5","Bb4","F#4","A4","G4"]
 
 ];
@@ -312,7 +312,7 @@ const BASE_MINOR_B_CELLS_ORIGINAL = [
     ["D4", "C4", "B3", "A3", "G#3"],
     ["B3", "D4", "F4", "A4", "G#4"],
     ["B4", "D4", "F4", "A4", "G#4"],
-    ["A4", "C5", "B4", "A4", "G#4"],
+    //["A4", "C5", "B4", "A4", "G#4"],
     ["F4", "D4", "B3", "A3", "G#3"],
     ["B4", "F4", "A4", "G4", "G#4"],
 
@@ -400,6 +400,7 @@ const BASE_IV7_CELLS = [
     ["F#4", "A4", "Ab4", "F#4", "G4"],
     ["F#4", "A4", "C5", "Eb5", "E5"],
     ["F#5", "A4", "C5", "Eb5", "E5"],
+    ["Eb4", "F#4", "B4", "A4", "G4"]
 ];
 
 const BASE_IV7_CELLS2 = [
@@ -414,6 +415,11 @@ const BASE_IV7_CELLS2 = [
 const IV7_IV_SHARP_I7_SHORT_LEFT_EXTRA = [
     ["E4", "G4", "Bb4", "C5", "C#5"],
     ["E5", "G4", "Bb4", "C5", "C#5"],
+];
+
+// IV7 – I7 long, 2nd-from-right pool (step 5)
+const IV7_I7_LONG_SECOND_FROM_RIGHT_EXTRA = [
+    ["B4", "D5", "B4", "C5", "Eb5"],
 ];
 
 const BASE_II7_CELLS = [
@@ -768,9 +774,17 @@ function initializeTransposedCells() {
     // Update the global MINOR_B_CELLS to reflect the new BASE_MINOR_B_CELLS
     window.MINOR_B_CELLS = [...BASE_MINOR_B_CELLS];
     console.log('MINOR_B_CELLS updated:', window.MINOR_B_CELLS.length, 'cells');
-    
+
     // Update the global MINOR_B_CELLS reference
     MINOR_B_CELLS = window.MINOR_B_CELLS;
+
+    // biii° – ii (four cells, C reference); E filter on ↓5 cells at generation time (before key transpose)
+    window.MINOR_B_CELLS_down5 = transposeCells(window.MINOR_B_CELLS, -5, "C");
+    window.MINOR_C_CELLS_down5_NO_FSHARP_LAST = transposeCells(BASE_MINOR_C_CELLS, -5, "C").filter(cell => {
+        const last = cell[cell.length - 1];
+        if (last === "x" || last === "X") return true;
+        return last.slice(0, -1) !== "F#";
+    });
     
     const hsupIv7Combined = [...BASE_HSUP_RES_CELLS, ...BASE_IV7_CELLS];
     const excludeKey = HSUP_IV7_EXCLUDED_CELL.join(' ');
@@ -789,15 +803,29 @@ function initializeTransposedCells() {
         ...cellsUp5FromEG,
         ...IV7_IV_SHARP_I7_SHORT_LEFT_EXTRA
     ];
-    const baseCellsNotGStart = BASE_CELLS.filter(cell => cell[0].slice(0, -1) !== "G");
-    const iv7Cells2NotGStart = BASE_IV7_CELLS2.filter(cell => cell[0].slice(0, -1) !== "G");
-    const cellsUp5AndIv7Cells2 = [
-        ...transposeCells(baseCellsNotGStart, 5, "C"),
-        ...iv7Cells2NotGStart
+    // IV7 – I7 long, 2nd from right: BASE↑5 ∪ IV7_2 (no G) → no Bb → no G-start → + extra cell
+    function firstPitchClass(note) {
+        if (!note || note === "x" || note === "X") return null;
+        return note.slice(0, -1);
+    }
+    function cellHasBb(cell) {
+        return cell.some(note => note !== "x" && note !== "X" && note.includes("Bb"));
+    }
+    function isGStartingCell(cell) {
+        return firstPitchClass(cell[0]) === "G";
+    }
+    const iv7Cells2NoG = BASE_IV7_CELLS2.filter(cell => !isGStartingCell(cell));
+    const cellsUp5AndIv7Cells2Union = [
+        ...cellsUp5Base,
+        ...iv7Cells2NoG
     ];
-    window.CELLS_up5_AND_IV7_CELLS2_NO_BB = cellsUp5AndIv7Cells2.filter(
-        cell => !cell.some(note => note !== "x" && note !== "X" && note.includes("Bb"))
-    );
+    window.CELLS_up5_AND_IV7_CELLS2_NO_BB_NO_G_STARTING = [
+        ...cellsUp5AndIv7Cells2Union
+            .filter(cell => !cellHasBb(cell))
+            .filter(cell => !isGStartingCell(cell)),
+        ...IV7_I7_LONG_SECOND_FROM_RIGHT_EXTRA
+    ];
+    window.CELLS_up5_AND_IV7_CELLS2_NO_BB = window.CELLS_up5_AND_IV7_CELLS2_NO_BB_NO_G_STARTING;
     window.HSUP_RES_CELLS_down3 = transposeCells(BASE_HSUP_RES_CELLS, -3, "C");
     window.HSUP_RES_CELLS_down4 = transposeCells(BASE_HSUP_RES_CELLS, -4, "C");
     window.HSUP_RES_CELLS_down5 = transposeCells(BASE_HSUP_RES_CELLS, -5, "C");
@@ -993,18 +1021,18 @@ window.KEY_CHORD_MAP = {
         "F": "in the key of F"
     },
     "biii_to_ii": {
-        "C": "in the key of C",
-        "G": "in the key of G",
-        "D": "in the key of D",
-        "A": "in the key of A",
-        "E": "in the key of E",
-        "B": "in the key of B",
-        "F#": "in the key of F#",
-        "Db": "in the key of Db",
-        "Ab": "in the key of Ab",
-        "Eb": "in the key of Eb",
-        "Bb": "in the key of Bb",
-        "F": "in the key of F"
+        "C": "Eb° – Dm",
+        "G": "Bb° – Am",
+        "D": "F° – Em",
+        "A": "C° – Bm",
+        "E": "G° – F#m",
+        "B": "D° – C#m",
+        "F#": "A° – G#m",
+        "Db": "E° – Dbm",
+        "Ab": "B° – Abm",
+        "Eb": "G° – Fm",
+        "Bb": "D° – Cm",
+        "F": "A° – Gm"
     },
     "backdoor_25": {
         "C": "Fm Bb7 C",
@@ -1077,18 +1105,18 @@ window.KEY_CHORD_MAP = {
         "F": "Bb – Bbm –"
     },
     "iv7_iv_sharp_i7": {
-        "C": "IV7 – #IV° – I7",
-        "G": "IV7 – #IV° – I7",
-        "D": "IV7 – #IV° – I7",
-        "A": "IV7 – #IV° – I7",
-        "E": "IV7 – #IV° – I7",
-        "B": "IV7 – #IV° – I7",
-        "F#": "IV7 – #IV° – I7",
-        "Db": "IV7 – #IV° – I7",
-        "Ab": "IV7 – #IV° – I7",
-        "Eb": "IV7 – #IV° – I7",
-        "Bb": "IV7 – #IV° – I7",
-        "F": "IV7 – #IV° – I7"
+        "C": "IV7 – I7",
+        "G": "IV7 – I7",
+        "D": "IV7 – I7",
+        "A": "IV7 – I7",
+        "E": "IV7 – I7",
+        "B": "IV7 – I7",
+        "F#": "IV7 – I7",
+        "Db": "IV7 – I7",
+        "Ab": "IV7 – I7",
+        "Eb": "IV7 – I7",
+        "Bb": "IV7 – I7",
+        "F": "IV7 – I7"
     },
     "i7_sharp_i7_hash": {
         "C": "I7 – #I7",

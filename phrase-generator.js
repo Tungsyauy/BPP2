@@ -277,7 +277,8 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
         "iv7_iv_sharp_i7_long": 17,
         "long_i7_sharp_i7_hash": 17,
         "i7_sharp_i7_ii7_long": 17,
-        "i7_sharp_i7_i7_long": 17
+        "i7_sharp_i7_i7_long": 17,
+        "biii_to_ii": 17
     };
     
     console.log('Initial keyName:', keyName);
@@ -423,6 +424,10 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
                 const result = generateI7SharpI7I7LongPhrase(keyName);
                 phrase = result.phrase;
                 phraseLength = result.length;
+            } else if (phraseType === "biii_to_ii") {
+                const result = generateBiiiToIiPhrase();
+                phrase = result.phrase;
+                phraseLength = result.length;
             } else {
                 throw new Error(`Unknown phrase type: ${phraseType}`);
             }
@@ -446,7 +451,8 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
             else if (phraseType === "iv7_iv_sharp_i7_short" ||
                      phraseType === "iv7_iv_sharp_i7_long" || phraseType === "long_i7_sharp_i7_hash" ||
                      phraseType === "i7_sharp_i7_ii7_long" ||
-                     phraseType === "i7_sharp_i7_i7_long") {
+                     phraseType === "i7_sharp_i7_i7_long" ||
+                     phraseType === "biii_to_ii") {
                 transpositionSemitones = keySemitones;
             }
             
@@ -2704,10 +2710,11 @@ function generateIv7IvSharpI7ShortPhrase() {
 
 function generateIv7IvSharpI7LongPhrase() {
     requireIv7Pools();
+    // Left ×2: CELLS_up5 | 2nd from right: CELLS_up5_AND_IV7_CELLS2_NO_BB_NO_G_STARTING | Right: HSUP_IV7_CELLS_FILTERED
     const up5 = window.CELLS_up5;
-    const secondFromRight = window.CELLS_up5_AND_IV7_CELLS2_NO_BB;
+    const secondFromRight = window.CELLS_up5_AND_IV7_CELLS2_NO_BB_NO_G_STARTING;
     if (!secondFromRight?.length) {
-        throw new Error('CELLS_up5_AND_IV7_CELLS2_NO_BB not initialized or empty');
+        throw new Error('CELLS_up5_AND_IV7_CELLS2_NO_BB_NO_G_STARTING not initialized or empty');
     }
     return generateLongFromRightAndLeftSets(
         window.HSUP_IV7_CELLS_FILTERED,
@@ -2746,6 +2753,50 @@ function generateI7SharpI7Ii7LongPhrase() {
         ],
         'i7_sharp_i7_ii7'
     );
+}
+
+function generateBiiiToIiPhrase() {
+    const minorBDown5 = window.MINOR_B_CELLS_down5;
+    const minorCDown5 = window.MINOR_C_CELLS_down5_NO_FSHARP_LAST;
+    const baseDown5 = window.CELLSM5;
+    if (!minorBDown5?.length || !minorCDown5?.length || !baseDown5?.length) {
+        throw new Error('biii°–ii cell sets not initialized');
+    }
+    const maxAttempts = Math.max(2000, baseDown5.length * 80);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        let phrase = baseDown5[Math.floor(Math.random() * baseDown5.length)];
+        let valid = true;
+
+        for (const pool of [baseDown5, minorCDown5]) {
+            const compatible = cellsCompatibleWithPhraseStart(pool, phrase);
+            if (!compatible.length) {
+                valid = false;
+                break;
+            }
+            const leftCell = compatible[Math.floor(Math.random() * compatible.length)];
+            phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+        }
+
+        if (!valid) continue;
+
+        const hasE135 =
+            typeof window.cellHasEOnFirstThirdOrFifthNote === "function"
+                ? window.cellHasEOnFirstThirdOrFifthNote
+                : () => false;
+        const minorBCompatible = cellsCompatibleWithPhraseStart(minorBDown5, phrase).filter(
+            cell => !hasE135(cell)
+        );
+        if (!minorBCompatible.length) continue;
+
+        const leftCell = minorBCompatible[Math.floor(Math.random() * minorBCompatible.length)];
+        phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+
+        const len = phrase.length;
+        if (len === 17 || len === 18) {
+            return { phrase, length: len };
+        }
+    }
+    throw new Error('Failed to generate a valid biii_to_ii phrase');
 }
 
 function generateI7SharpI7I7LongPhrase() {

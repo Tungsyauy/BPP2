@@ -66,6 +66,32 @@ function cellHasEmptyTail(cell) {
     return !!cell && cell.length > 0 && isEmptyCellMarker(cell[cell.length - 1]);
 }
 
+// Pitch class E (natural E, not Eb) on cell positions 1, 3, 5 (indices 0, 2, 4); skip x tail slot
+function cellHasEOnFirstThirdOrFifthNote(cell) {
+    const indices = [0, 2, 4];
+    for (const i of indices) {
+        if (i >= cell.length) continue;
+        const note = cell[i];
+        if (isEmptyCellMarker(note)) continue;
+        const [pitchClass] = noteToPitch(note);
+        if (pitchClass === 4) return true;
+    }
+    return false;
+}
+
+// After phrase assembly: leftmost cell's 1st / 3rd / 5th notes (indices 0, 2, 4; incl. tie-over at 4)
+function phraseLeftmostCellHasEOnFirstThirdOrFifth(phrase) {
+    if (!phrase?.length) return false;
+    const indices = [0, 2, 4];
+    for (const i of indices) {
+        if (i >= phrase.length) continue;
+        const [pitchClass] = noteToPitch(phrase[i]);
+        if (pitchClass === undefined) continue;
+        if (pitchClass === 4) return true;
+    }
+    return false;
+}
+
 function getCellPitchClasses(cell) {
     if (cellHasEmptyTail(cell)) {
         return cell.slice(0, -1).map(note => note.slice(0, -1)).concat(["x"]);
@@ -135,9 +161,10 @@ function appendCell(leftPart, rightCell) {
 }
 
 // Prepend left cell before existing phrase (time backward construction)
+// Empty tail [y1..y4,x]: right side starts on y4; keep y4 and tie into phrase[0] (no overlap removal)
 function prependCell(leftCell, phrase) {
     if (cellHasEmptyTail(leftCell)) {
-        return leftCell.slice(0, -2).concat(phrase);
+        return leftCell.slice(0, -1).concat(phrase);
     }
     return leftCell.slice(0, -1).concat(phrase);
 }
@@ -541,6 +568,8 @@ if (typeof window !== 'undefined') {
     window.adjustCellOctavesFromPhraseTail = adjustCellOctavesFromPhraseTail;
     window.appendCell = appendCell;
     window.prependCell = prependCell;
+    window.cellHasEOnFirstThirdOrFifthNote = cellHasEOnFirstThirdOrFifthNote;
+    window.phraseLeftmostCellHasEOnFirstThirdOrFifth = phraseLeftmostCellHasEOnFirstThirdOrFifth;
     window.Cycler = Cycler;
     window.noteToPitch = noteToPitch;
     console.log('music-utils.js: Functions made available globally');
