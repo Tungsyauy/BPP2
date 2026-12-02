@@ -172,6 +172,37 @@ function setupEventListeners() {
         navigateToGenerator();
     });
 
+    document.getElementById('ii7-v7-family-btn').addEventListener('click', () => {
+        appState.phraseType = null;
+        showScreen('ii7-v7-type');
+    });
+
+    document.getElementById('ii7-v7-type-return').addEventListener('click', navigateBack);
+
+    document.getElementById('ii7-v7-i7-btn').addEventListener('click', () => {
+        appState.phraseType = 'ii7_v7_i7';
+        appState.length = 'long';
+        navigateToGenerator();
+    });
+
+    document.getElementById('ii7-bii7-i7-btn').addEventListener('click', () => {
+        appState.phraseType = 'ii7_bii7_i7';
+        appState.length = 'long';
+        navigateToGenerator();
+    });
+
+    document.getElementById('ii7-bii7-ii7-btn').addEventListener('click', () => {
+        appState.phraseType = 'ii7_bii7_ii7';
+        appState.length = 'long';
+        navigateToGenerator();
+    });
+
+    document.getElementById('ii7-bvii-i-i-btn').addEventListener('click', () => {
+        appState.phraseType = 'ii7_bvii_i_i';
+        appState.length = 'long';
+        navigateToGenerator();
+    });
+
     document.getElementById('iv7-i7-type-return').addEventListener('click', navigateBack);
     document.getElementById('i7-sharp-i7-type-return').addEventListener('click', navigateBack);
 
@@ -393,6 +424,17 @@ function updateScreenTitles() {
         }
     }
 
+    const ii7V7TypeTitle = document.getElementById('ii7-v7-type-title');
+    if (ii7V7TypeTitle) {
+        if (appState.mode === 'designate' && appState.selectedKey) {
+            ii7V7TypeTitle.textContent = `Key of ${appState.selectedKey}: Choose II7 – V7 Type`;
+        } else if (appState.mode === 'random') {
+            ii7V7TypeTitle.textContent = 'Random Key: Choose II7 – V7 Type';
+        } else {
+            ii7V7TypeTitle.textContent = 'Choose II7 – V7 Type';
+        }
+    }
+
     // Update length screen title
     if (appState.mode === 'designate' && appState.selectedKey) {
         let phraseTypeDisplay = getChordProgressionDisplayForTitle(appState.phraseType, appState.selectedKey);
@@ -431,6 +473,10 @@ function getPhraseTypeDisplay(phraseType) {
         case 'i7_sharp_i7_ii7': return 'I7 – #I7 – (II7)';
         case 'i7_sharp_i7_i7': return 'I7 – #I7 – (I7)';
         case 'biii_to_ii': return 'biii° – ii';
+        case 'ii7_v7_i7': return 'II7 – V7 – (I7)';
+        case 'ii7_bii7_i7': return 'II7 – bII7 – (I7)';
+        case 'ii7_bii7_ii7': return 'II7 – bII7 – (II7)';
+        case 'ii7_bvii_i_i': return 'bVII7 – I – (I)';
         case '7sus4': return getChordTypeDisplay(appState.chordType);
         default: return phraseType;
     }
@@ -451,6 +497,8 @@ function getChordProgressionDisplayForTitle(phraseType, key) {
         return getI7SharpI7Ii7ChordProgression(key);
     } else if (phraseType === 'i7_sharp_i7_i7') {
         return getI7SharpI7I7ChordProgression(key);
+    } else if (ii7V7FamilyPhraseType(phraseType)) {
+        return getIi7V7FamilyChordProgression(phraseType, key);
     }
     return getPhraseTypeDisplay(phraseType);
 }
@@ -869,6 +917,14 @@ function getFinalPhraseType(useRandomCycling = false) {
         return 'i7_sharp_i7_i7_long';
     } else if (appState.phraseType === 'biii_to_ii') {
         return 'biii_to_ii';
+    } else if (appState.phraseType === 'ii7_v7_i7') {
+        return 'ii7_v7_i7';
+    } else if (appState.phraseType === 'ii7_bii7_i7') {
+        return 'ii7_bii7_i7';
+    } else if (appState.phraseType === 'ii7_bii7_ii7') {
+        return 'ii7_bii7_ii7';
+    } else if (appState.phraseType === 'ii7_bvii_i_i') {
+        return 'ii7_bvii_i_i';
             } else if (appState.phraseType === 'iv7_to_iv_sharp_dim') {
             return appState.length === 'short' ? 'iv7_to_iv_sharp_dim' : 'long_iv7_to_iv_sharp_dim';
         } else if (appState.phraseType === 'iv_sharp_half_dim_to_vii7') {
@@ -987,6 +1043,8 @@ function getKeyDisplayText(phraseType, selectedKey, generatedKey) {
             return window.KEY_CHORD_MAP["iv_iv"][selectedKey];
         } else if (phraseType === "biii_to_ii") {
             return getBiiiToIiChordProgression(selectedKey);
+        } else if (ii7V7FamilyPhraseType(phraseType)) {
+            return getIi7V7FamilyChordProgression(phraseType, selectedKey);
         } else if (iv7FamilyChordMapKey(phraseType)) {
             return getIv7FamilyChordDisplay(phraseType, selectedKey);
         } else if (phraseType.includes("major")) {
@@ -1059,6 +1117,8 @@ function getKeyDisplayText(phraseType, selectedKey, generatedKey) {
             return window.KEY_CHORD_MAP["iv_iv"][generatedKey];
         } else if (phraseType === "biii_to_ii") {
             return getBiiiToIiChordProgression(generatedKey);
+        } else if (ii7V7FamilyPhraseType(phraseType)) {
+            return getIi7V7FamilyChordProgression(phraseType, generatedKey);
         } else if (iv7FamilyChordMapKey(phraseType)) {
             return getIv7FamilyChordDisplay(phraseType, generatedKey);
         } else {
@@ -1146,6 +1206,36 @@ function getBiiiToIiChordProgression(key) {
     const ii = keyFromSemitones(KEYS[key] + 2);
     if (!ii) return window.KEY_CHORD_MAP.biii_to_ii[key] || `in the key of ${key}`;
     return `${biii}° – ${ii}m`;
+}
+
+function ii7V7FamilyPhraseType(phraseType) {
+    return phraseType === 'ii7_v7_i7' ||
+        phraseType === 'ii7_bii7_i7' ||
+        phraseType === 'ii7_bii7_ii7' ||
+        phraseType === 'ii7_bvii_i_i';
+}
+
+function getIi7V7FamilyChordProgression(phraseType, key) {
+    const iiKey = keyFromSemitones(KEYS[key] + 2);
+    const vKey = keyFromSemitones(KEYS[key] + 7);
+    const biiKey = chordNameForTonicOffset(key, 1);
+    const bviiKey = chordNameForTonicOffset(key, 10);
+    if (phraseType === 'ii7_v7_i7') {
+        if (!iiKey || !vKey) return `in the key of ${key}`;
+        return `${iiKey}7 – ${vKey}7 – (${key}7)`;
+    }
+    if (phraseType === 'ii7_bii7_i7') {
+        if (!iiKey) return `in the key of ${key}`;
+        return `${iiKey}7 – ${biiKey}7 – (${key}7)`;
+    }
+    if (phraseType === 'ii7_bii7_ii7') {
+        if (!iiKey) return `in the key of ${key}`;
+        return `${iiKey}7 – ${biiKey}7 – (${iiKey}7)`;
+    }
+    if (phraseType === 'ii7_bvii_i_i') {
+        return `${bviiKey}7 – ${key} – (${key})`;
+    }
+    return `in the key of ${key}`;
 }
 
 function getRandomKey() {

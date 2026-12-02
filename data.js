@@ -31,7 +31,7 @@ const BASE_CELLS = [
     ["D5", "Bb4", "A4", "G4", "C5"],
     ["D5", "Bb4", "G4", "F4", "E4"],
     //["Bb3", "C4", "D4", "E4", "F4"],
-    ["F4", "F#4", "A4", "Ab4", "G4"],
+    //["F4", "F#4", "A4", "Ab4", "G4"],
     ["F4", "D4", "Bb3", "G3", "E4"],
     //["Bb4", "A4", "G4", "F4", "F#4"],
     ["F#4", "A4", "G4", "F4", "E4"],
@@ -540,6 +540,7 @@ window.CELLS2_ADDITIONAL = [...BASE_CELLS2_ADDITIONAL];
 window.MAJOR_CELLS = [...BASE_MAJOR_CELLS];
 window.MAJOR_CELLS_LEFT = [...BASE_MAJOR_CELLS_LEFT];
 window.MAJOR_CELLS_RIGHT = [...BASE_MAJOR_CELLS_RIGHT];
+window.MAJOR_RESOLUTION_CELLS = [...BASE_MAJOR_RESOLUTION_CELLS];
 window.HSUP_RES_CELLS = [...BASE_HSUP_RES_CELLS];
 window.IV7_CELLS = [...BASE_IV7_CELLS];
 window.II7_CELLS = [...BASE_II7_CELLS];
@@ -830,6 +831,8 @@ function initializeTransposedCells() {
     window.HSUP_RES_CELLS_down4 = transposeCells(BASE_HSUP_RES_CELLS, -4, "C");
     window.HSUP_RES_CELLS_down5 = transposeCells(BASE_HSUP_RES_CELLS, -5, "C");
     window.II7_CELLS_down1 = transposeCells(BASE_II7_CELLS, -1, "C");
+    window.II7_CELLS_down4 = transposeCells(BASE_II7_CELLS, -4, "C");
+    window.II7_CELLS_up5 = transposeCells(BASE_II7_CELLS, 5, "C");
     window.STARTING_ON_7TH_up1 = transposeCells(BASE_STARTING_ON_7TH, 1, "C");
     window.CELLS_AND_STARTING_ON_7TH = [...BASE_CELLS, ...BASE_STARTING_ON_7TH];
     window.HSUP_DOWN4_AND_CELLS_UP1 = [

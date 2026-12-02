@@ -224,6 +224,85 @@ function containsForbiddenShape(phrase) {
     return false;
 }
 
+const PROGRESSION_SPELLING_TYPES = new Set([
+    'long_i7_sharp_i7_hash',
+    'i7_sharp_i7_ii7_long',
+    'i7_sharp_i7_i7_long',
+    'iv7_iv_sharp_i7_short',
+    'iv7_iv_sharp_i7_long',
+    'ii7_v7_i7',
+    'ii7_bii7_i7',
+    'ii7_bii7_ii7',
+    'ii7_bvii_i_i',
+]);
+
+function buildProgressionSpellingSegments(phraseType, phraseLength, tonicKey) {
+    const I = tonicKey;
+    const sharpI = sharpDominantSpellingKeyFromTonic(tonicKey);
+    const II = keyNameFromTonicOffset(tonicKey, 2);
+    const IV = keyNameFromTonicOffset(tonicKey, 5);
+    const V = keyNameFromTonicOffset(tonicKey, 7);
+    const bII = keyNameFromTonicOffset(tonicKey, 1);
+    const bVII = keyNameFromTonicOffset(tonicKey, 10);
+    const dom = 'dominant';
+    const maj = null;
+
+    let leftKey = I;
+    let leftType = dom;
+    let rightKey = I;
+    let rightType = dom;
+    let tailKey = I;
+    let tailType = dom;
+
+    switch (phraseType) {
+        case 'long_i7_sharp_i7_hash':
+            leftKey = I; rightKey = sharpI; tailKey = sharpI;
+            break;
+        case 'i7_sharp_i7_ii7_long':
+            leftKey = I; rightKey = sharpI; tailKey = II;
+            break;
+        case 'i7_sharp_i7_i7_long':
+            leftKey = I; rightKey = sharpI; tailKey = I;
+            break;
+        case 'iv7_iv_sharp_i7_short':
+        case 'iv7_iv_sharp_i7_long':
+            leftKey = IV; rightKey = I; tailKey = I;
+            break;
+        case 'ii7_v7_i7':
+            leftKey = II; rightKey = V; tailKey = I;
+            break;
+        case 'ii7_bii7_i7':
+            leftKey = II; rightKey = bII; tailKey = I;
+            break;
+        case 'ii7_bii7_ii7':
+            leftKey = II; rightKey = bII; tailKey = II;
+            break;
+        case 'ii7_bvii_i_i':
+            leftKey = bVII; leftType = dom;
+            rightKey = I; rightType = maj;
+            tailKey = I; tailType = maj;
+            break;
+        default:
+            return null;
+    }
+
+    const split = phraseLength >= 17 ? 7 : 4;
+    const last = phraseLength - 1;
+    const ranges = [{ from: 0, to: split, spellingKey: leftKey, chordType: leftType }];
+    if (split + 1 <= last - 1) {
+        ranges.push({
+            from: split + 1,
+            to: last - 1,
+            spellingKey: rightKey,
+            chordType: rightType,
+        });
+    }
+    return {
+        ranges,
+        tail: { spellingKey: tailKey, chordType: tailType },
+    };
+}
+
 // Generate phrase based on type - EXACT MATCH TO PYTHON
 function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = null, spellingKey = null) {
     console.log('generatePhrase called with:', { phraseType, selectedKey, chordType, spellingKey });
@@ -278,7 +357,11 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
         "long_i7_sharp_i7_hash": 17,
         "i7_sharp_i7_ii7_long": 17,
         "i7_sharp_i7_i7_long": 17,
-        "biii_to_ii": 17
+        "biii_to_ii": 17,
+        "ii7_v7_i7": 17,
+        "ii7_bii7_i7": 17,
+        "ii7_bii7_ii7": 17,
+        "ii7_bvii_i_i": 17
     };
     
     console.log('Initial keyName:', keyName);
@@ -428,6 +511,22 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
                 const result = generateBiiiToIiPhrase();
                 phrase = result.phrase;
                 phraseLength = result.length;
+            } else if (phraseType === "ii7_v7_i7") {
+                const result = generateIi7V7I7Phrase();
+                phrase = result.phrase;
+                phraseLength = result.length;
+            } else if (phraseType === "ii7_bii7_i7") {
+                const result = generateIi7Bii7I7Phrase();
+                phrase = result.phrase;
+                phraseLength = result.length;
+            } else if (phraseType === "ii7_bii7_ii7") {
+                const result = generateIi7Bii7Ii7Phrase();
+                phrase = result.phrase;
+                phraseLength = result.length;
+            } else if (phraseType === "ii7_bvii_i_i") {
+                const result = generateIi7BviiIIPhrase();
+                phrase = result.phrase;
+                phraseLength = result.length;
             } else {
                 throw new Error(`Unknown phrase type: ${phraseType}`);
             }
@@ -452,7 +551,11 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
                      phraseType === "iv7_iv_sharp_i7_long" || phraseType === "long_i7_sharp_i7_hash" ||
                      phraseType === "i7_sharp_i7_ii7_long" ||
                      phraseType === "i7_sharp_i7_i7_long" ||
-                     phraseType === "biii_to_ii") {
+                     phraseType === "biii_to_ii" ||
+                     phraseType === "ii7_v7_i7" ||
+                     phraseType === "ii7_bii7_i7" ||
+                     phraseType === "ii7_bii7_ii7" ||
+                     phraseType === "ii7_bvii_i_i") {
                 transpositionSemitones = keySemitones;
             }
             
@@ -469,9 +572,28 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
             } else {
                 noteChordType = null; // keep legacy spelling for non-7sus4 chord-type paths
             }
-            const transposedPhrase = phrase.map(note =>
-                transposeNote(note, transpositionSemitones, noteSpellingKey, noteChordType, noteGenerationKey)
-            );
+
+            const tonicForSpelling = spellingKey || keyName;
+            let transposedPhrase;
+            if (PROGRESSION_SPELLING_TYPES.has(phraseType) &&
+                typeof transposePhraseWithProgressionSpelling === 'function') {
+                const segments = buildProgressionSpellingSegments(phraseType, phraseLength, tonicForSpelling);
+                if (segments) {
+                    transposedPhrase = transposePhraseWithProgressionSpelling(
+                        phrase,
+                        transpositionSemitones,
+                        segments
+                    );
+                } else {
+                    transposedPhrase = phrase.map(note =>
+                        transposeNote(note, transpositionSemitones, noteSpellingKey, noteChordType, noteGenerationKey)
+                    );
+                }
+            } else {
+                transposedPhrase = phrase.map(note =>
+                    transposeNote(note, transpositionSemitones, noteSpellingKey, noteChordType, noteGenerationKey)
+                );
+            }
             
             // Validate resolution cell
             const validatedPhrase = validateResolutionCell(transposedPhrase, phraseType);
@@ -479,8 +601,13 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
             // Apply intelligent octave adjustment if needed
             const octaveAdjustedPhrase = adjustPhraseOctave(validatedPhrase);
             
+            const lengthOk =
+                phraseLength === expectedLengths[phraseType] ||
+                (expectedLengths[phraseType] === 17 && phraseLength === 18 &&
+                    ["biii_to_ii", "ii7_v7_i7", "ii7_bii7_i7", "ii7_bii7_ii7", "ii7_bvii_i_i"].includes(phraseType));
+
             // CRITICAL: Check if phrase is within range and correct length (exactly like Python)
-            if (phraseLength === expectedLengths[phraseType] && isPhraseInRange(octaveAdjustedPhrase)) {
+            if (lengthOk && isPhraseInRange(octaveAdjustedPhrase)) {
                 // Check if phrase contains the forbidden shape
                 if (containsForbiddenShape(octaveAdjustedPhrase)) {
                     console.log(`Phrase contains forbidden shape, regenerating...`);
@@ -2797,6 +2924,80 @@ function generateBiiiToIiPhrase() {
         }
     }
     throw new Error('Failed to generate a valid biii_to_ii phrase');
+}
+
+function majorCellsForRightWithoutEbEnding() {
+    return window.getMajorCellsForRightPositions().filter(cell => {
+        const end = getCellLastPitchClass(cell);
+        return end !== 'Eb' && end !== 'D#';
+    });
+}
+
+function generateIi7V7FourCellPhrase(rightPool, leftSets, label) {
+    if (!rightPool?.length) {
+        throw new Error(`Missing right cell pool for ${label}`);
+    }
+    for (const pool of leftSets) {
+        if (!pool?.length) {
+            throw new Error(`Missing left cell pool for ${label}`);
+        }
+    }
+    const maxAttempts = Math.max(2000, rightPool.length * 80);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        let phrase = rightPool[Math.floor(Math.random() * rightPool.length)];
+        let valid = true;
+        for (const pool of leftSets) {
+            const compatible = cellsCompatibleWithPhraseStart(pool, phrase);
+            if (!compatible.length) {
+                valid = false;
+                break;
+            }
+            const leftCell = compatible[Math.floor(Math.random() * compatible.length)];
+            phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+        }
+        const len = phrase.length;
+        if (valid && (len === 17 || len === 18)) {
+            return { phrase, length: len };
+        }
+    }
+    throw new Error(`Failed to generate a valid ${label} phrase`);
+}
+
+function generateIi7V7I7Phrase() {
+    return generateIi7V7FourCellPhrase(
+        window.II7_CELLS_up5,
+        [window.CELLSM5, window.II7_CELLS, window.CELLS_up2],
+        'ii7_v7_i7'
+    );
+}
+
+function generateIi7Bii7I7Phrase() {
+    return generateIi7V7FourCellPhrase(
+        window.II7_CELLS_down1,
+        [window.STARTING_ON_7TH_up1, window.II7_CELLS, window.CELLS_up2],
+        'ii7_bii7_i7'
+    );
+}
+
+function generateIi7Bii7Ii7Phrase() {
+    return generateIi7V7FourCellPhrase(
+        window.HSUP_RES_CELLS_down4,
+        [window.STARTING_ON_7TH_up1, window.II7_CELLS, window.CELLS_up2],
+        'ii7_bii7_ii7'
+    );
+}
+
+function generateIi7BviiIIPhrase() {
+    const majorRight = majorCellsForRightWithoutEbEnding();
+    return generateIi7V7FourCellPhrase(
+        majorRight,
+        [
+            window.getMajorCellsForLeftPositions(),
+            window.II7_CELLS_down4,
+            window.CELLS_down2
+        ],
+        'ii7_bvii_i_i'
+    );
 }
 
 function generateI7SharpI7I7LongPhrase() {

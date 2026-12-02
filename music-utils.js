@@ -527,6 +527,44 @@ function convertToABC(notes) {
     return notes.map(note => convertToABCNote(note));
 }
 
+function keyNameFromTonicOffset(tonicKey, offsetSemitones) {
+    const keyTable = typeof KEYS !== 'undefined' ? KEYS : (typeof window !== 'undefined' ? window.KEYS : null);
+    if (!keyTable || keyTable[tonicKey] === undefined) return tonicKey;
+    const target = (keyTable[tonicKey] + offsetSemitones) % 12;
+    for (const [name, val] of Object.entries(keyTable)) {
+        if (val === target) return name;
+    }
+    return tonicKey;
+}
+
+function sharpDominantSpellingKeyFromTonic(tonicKey) {
+    const keyTable = typeof KEYS !== 'undefined' ? KEYS : (typeof window !== 'undefined' ? window.KEYS : null);
+    if (!keyTable || keyTable[tonicKey] === undefined) return tonicKey;
+    const semitones = (keyTable[tonicKey] + 1) % 12;
+    const sharpNames = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const flatNames = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const flatTonics = new Set(['F', 'Bb', 'Eb', 'Ab', 'Db', 'Gb']);
+    return (flatTonics.has(tonicKey) ? flatNames : sharpNames)[semitones];
+}
+
+// Per-note spelling for multi-harmony phrases (dominant-type regions like 7sus4 dominant)
+function transposePhraseWithProgressionSpelling(phrase, semitones, segments) {
+    const last = phrase.length - 1;
+    return phrase.map((note, i) => {
+        if (segments.tail && i === last) {
+            const t = segments.tail;
+            return transposeNote(note, semitones, t.spellingKey, t.chordType ?? 'dominant');
+        }
+        for (const seg of segments.ranges) {
+            if (i >= seg.from && i <= seg.to) {
+                return transposeNote(note, semitones, seg.spellingKey, seg.chordType ?? 'dominant');
+            }
+        }
+        const fbKey = segments.fallbackSpellingKey || 'C';
+        return transposeNote(note, semitones, fbKey, segments.fallbackChordType ?? null);
+    });
+}
+
 // Generate transposed cells for different phrase types
 function generateTransposedCells(originalCells, semitones, key) {
     return originalCells.map(cell =>
@@ -572,6 +610,9 @@ if (typeof window !== 'undefined') {
     window.phraseLeftmostCellHasEOnFirstThirdOrFifth = phraseLeftmostCellHasEOnFirstThirdOrFifth;
     window.Cycler = Cycler;
     window.noteToPitch = noteToPitch;
+    window.keyNameFromTonicOffset = keyNameFromTonicOffset;
+    window.sharpDominantSpellingKeyFromTonic = sharpDominantSpellingKeyFromTonic;
+    window.transposePhraseWithProgressionSpelling = transposePhraseWithProgressionSpelling;
     console.log('music-utils.js: Functions made available globally');
 }
 
