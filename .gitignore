@@ -39,3 +39,7 @@ ENV/
 *-backup*.html
 *-backup*.css
 
+# Local-only (not published to GitHub); keep folders on your machine
+messiaen-voicings/
+Messiaen Chord Practice Program/
+
