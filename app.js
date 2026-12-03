@@ -594,11 +594,21 @@ function updatePhraseDisplay() {
     
     if (showingPartialPhrase) {
         // Show partial phrase with rests (exactly like Python LilyPond)
-        abcNotation = generateABCScore(currentPhraseData.phrase, true, currentPhraseData.phrase.length);
+        abcNotation = generateABCScore(
+            currentPhraseData.phrase,
+            true,
+            currentPhraseData.phrase.length,
+            currentPhraseType
+        );
         buttonText = "Show Full";
     } else {
         // Show full phrase
-        abcNotation = generateABCScore(currentPhraseData.phrase, false, currentPhraseData.phrase.length);
+        abcNotation = generateABCScore(
+            currentPhraseData.phrase,
+            false,
+            currentPhraseData.phrase.length,
+            currentPhraseType
+        );
         buttonText = "Generate Next";
     }
     
@@ -998,7 +1008,7 @@ function generatePhraseData(phraseType, selectedKey) {
         phrase: phraseResult.phrase,
         keyDisplay: keyDisplay,
         generatedKey: phraseResult.key,
-        selectedKey: selectedKey
+        selectedKey: selectedKey,
     };
     
     console.log('Final generatePhraseData result:', result);
@@ -1047,8 +1057,10 @@ function getKeyDisplayText(phraseType, selectedKey, generatedKey) {
             return getIi7V7FamilyChordProgression(phraseType, selectedKey);
         } else if (iv7FamilyChordMapKey(phraseType)) {
             return getIv7FamilyChordDisplay(phraseType, selectedKey);
+        } else if (phraseType === "major" || phraseType === "long_major") {
+            return selectedKey;
         } else if (phraseType.includes("major")) {
-            return `in the key of ${selectedKey}`;
+            return selectedKey;
         } else if (phraseType === "7sus4" || phraseType === "long_7sus4") {
             return window.KEY_CHORD_MAP["7sus4"][selectedKey];
         } else if (phraseType.includes("7sus4_minor")) {
@@ -1297,33 +1309,39 @@ function getDominantOrRelativeMajorKey(phraseType, tonicKey) {
     return tonicKey;
 }
 
+/** ii – V – (I) label for major / minor 25 under the staff */
+function format25ThreeChordProgression(twoFiveOneText) {
+    const parts = String(twoFiveOneText).trim().split(/\s+/);
+    if (parts.length !== 3) return twoFiveOneText;
+    return `${parts[0]} - ${parts[1]} - (${parts[2]})`;
+}
+
 function getMajor25ChordProgression(key) {
-    // Special cases with exact accidentals (from Python)
+  // Special cases with exact accidentals (from Python)
+    let progression;
     if (key === "E") {
-        return "F#m B7 E";
+        progression = "F#m B7 E";
     } else if (key === "Gb" || key === "F#") {
-        return "G#m C#7 F#";
+        progression = "G#m C#7 F#";
     } else if (key === "B") {
-        return "C#m F#7 B";
+        progression = "C#m F#7 B";
+    } else {
+        const keySemitones = KEYS[key];
+        const iiSemitones = (keySemitones + 2) % 12;
+        const vSemitones = (keySemitones + 7) % 12;
+        let iiKey = null;
+        let vKey = null;
+        for (const [k, semitones] of Object.entries(KEYS)) {
+            if (semitones === iiSemitones) iiKey = k;
+            if (semitones === vSemitones) vKey = k;
+        }
+        if (iiKey && vKey) {
+            progression = `${iiKey}m ${vKey}7 ${key}`;
+        } else {
+            return key;
+        }
     }
-    
-    // For other keys, the progression is ii-V-I
-    const keySemitones = KEYS[key];
-    const iiSemitones = (keySemitones + 2) % 12;
-    const vSemitones = (keySemitones + 7) % 12;
-    
-    let iiKey = null;
-    let vKey = null;
-    
-    for (const [k, semitones] of Object.entries(KEYS)) {
-        if (semitones === iiSemitones) iiKey = k;
-        if (semitones === vSemitones) vKey = k;
-    }
-    
-    if (iiKey && vKey) {
-        return `${iiKey}m ${vKey}7 ${key}`;
-    }
-    return `in the key of ${key}`;
+    return format25ThreeChordProgression(progression);
 }
 
 function getSideStep25ChordProgression(key) {
@@ -1352,34 +1370,32 @@ function getSideStep25ChordProgression(key) {
 }
 
 function getMinor25ChordProgression(key) {
-    // Special cases with exact accidentals (from Python)
+    let progression;
     if (key === "F") {
-        return "Gø7 C7 Fm";
+        progression = "Gø7 C7 Fm";
     } else if (key === "Ab") {
-        return "Bbø7 Eb7 Abm";
+        progression = "Bbø7 Eb7 Abm";
     } else if (key === "B") {
-        return "C#ø7 F#7 Bm";
+        progression = "C#ø7 F#7 Bm";
     } else if (key === "F#") {
-        return "Abø7 Db7 Gbm";  // Use Gb instead of F# to match flat notation
+        progression = "Abø7 Db7 Gbm";
+    } else {
+        const keySemitones = KEYS[key];
+        const iiSemitones = (keySemitones + 2) % 12;
+        const vSemitones = (keySemitones + 7) % 12;
+        let iiKey = null;
+        let vKey = null;
+        for (const [k, semitones] of Object.entries(KEYS)) {
+            if (semitones === iiSemitones) iiKey = k;
+            if (semitones === vSemitones) vKey = k;
+        }
+        if (iiKey && vKey) {
+            progression = `${iiKey}ø7 ${vKey}7 ${key}m`;
+        } else {
+            return `${key}m`;
+        }
     }
-    
-    // For other keys, the progression is iiø7-V7-i
-    const keySemitones = KEYS[key];
-    const iiSemitones = (keySemitones + 2) % 12;
-    const vSemitones = (keySemitones + 7) % 12;
-    
-    let iiKey = null;
-    let vKey = null;
-    
-    for (const [k, semitones] of Object.entries(KEYS)) {
-        if (semitones === iiSemitones) iiKey = k;
-        if (semitones === vSemitones) vKey = k;
-    }
-    
-    if (iiKey && vKey) {
-        return `${iiKey}ø7 ${vKey}7 ${key}m`;
-    }
-    return `in the key of ${key}m`;
+    return format25ThreeChordProgression(progression);
 }
 
 function getTurnaroundChordProgression(key) {

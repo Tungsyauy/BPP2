@@ -8,10 +8,81 @@ let keyCycler;
 const F3_PITCH = 5 + (2 * 12); // F3 = 29
 const C5_PITCH = 0 + (5 * 12); // C5 = 60 (much more reasonable upper limit)
 
+function isPhraseOrCellRich(phrase) {
+    return (
+        (typeof window !== "undefined" && typeof window.isRichCell === "function" && window.isRichCell(phrase)) ||
+        (phrase && typeof phrase === "object" && !Array.isArray(phrase) && Array.isArray(phrase.slots))
+    );
+}
+
+function phraseStartPitchClass(phrase) {
+    if (isPhraseOrCellRich(phrase) && typeof getCellFirstPitchClass === "function") {
+        return getCellFirstPitchClass(phrase);
+    }
+    if (typeof window !== "undefined" && typeof window.phrasePitchClassAt === "function") {
+        return window.phrasePitchClassAt(phrase, 0);
+    }
+    if (!phrase?.length) return null;
+    const item = phrase[0];
+    return typeof item === "string" ? item.slice(0, -1) : item?.p?.slice(0, -1) ?? null;
+}
+
+function phraseStartNote(phrase) {
+    if (isPhraseOrCellRich(phrase) && typeof getCellFirstNote === "function") {
+        return getCellFirstNote(phrase);
+    }
+    if (typeof window !== "undefined" && typeof window.phraseNoteAt === "function") {
+        return window.phraseNoteAt(phrase, 0);
+    }
+    if (!phrase?.length) return null;
+    const item = phrase[0];
+    return typeof item === "string" ? item : item?.p ?? null;
+}
+
+function phraseItemPitch(item) {
+    return typeof item === "string" ? item : item?.p;
+}
+
+function cellKeyForSet(cell) {
+    if (typeof window !== "undefined" && typeof window.cellKey === "function") {
+        return window.cellKey(cell);
+    }
+    return Array.isArray(cell) ? cell.join(" ") : JSON.stringify(cell);
+}
+
+/** Tracks cell identities used in one phrase (array or rich { slots }). */
+function createPhraseCellUsage(initialCells = []) {
+    const keys = new Set();
+    const add = (cell) => {
+        if (cell != null) keys.add(cellKeyForSet(cell));
+    };
+    initialCells.forEach(add);
+    return {
+        add,
+        has: (cell) => keys.has(cellKeyForSet(cell)),
+        filterUnused: (cells) => cells.filter((c) => !keys.has(cellKeyForSet(c))),
+        keys,
+    };
+}
+
+function excludeSameCellAs(referenceCell, cells) {
+    const refKey = cellKeyForSet(referenceCell);
+    return cells.filter((c) => cellKeyForSet(c) !== refKey);
+}
+
+function phraseToPitchStringsLocal(phrase) {
+    if (typeof window !== "undefined" && typeof window.phraseToPitchStrings === "function") {
+        return window.phraseToPitchStrings(phrase);
+    }
+    return phrase.map((item) => (typeof item === "string" ? item : item?.p)).filter(Boolean);
+}
+
 // Check if phrase is within comfortable reading range
 function isPhraseInRange(phrase) {
     console.log('Checking phrase range for:', phrase);
-    for (const note of phrase) {
+    for (const item of phrase) {
+        const note = phraseItemPitch(item);
+        if (!note) continue;
         const [pitchClass, octave] = noteToPitch(note);
         // Use the exact same formula as Python: absolute_pitch = pitch_class + (octave * 12)
         const absolutePitch = pitchClass + (octave * 12);
@@ -33,7 +104,9 @@ function adjustPhraseOctave(phrase) {
     let hasHighNotes = false;
     let hasLowNotes = false;
     
-    for (const note of phrase) {
+    for (const item of phrase) {
+        const note = phraseItemPitch(item);
+        if (!note) continue;
         const [pitchClass, octave] = noteToPitch(note);
         if (pitchClass !== undefined && octave !== undefined) {
             const absolutePitch = pitchClass + (octave * 12);
@@ -59,13 +132,16 @@ function adjustPhraseOctave(phrase) {
     if (octaveShift === 0) return phrase;
     
     // Apply octave shift while preserving accidental spelling
-    const adjustedPhrase = phrase.map(note => {
+    const adjustedPhrase = phrase.map((item) => {
+        const note = phraseItemPitch(item);
+        if (!note) return item;
         const [pitchClass, octave] = noteToPitch(note);
-        if (pitchClass === undefined || octave === undefined) return note;
+        if (pitchClass === undefined || octave === undefined) return item;
         
         const pitchName = note.slice(0, -1);
         const newOctave = octave + octaveShift;
-        return `${pitchName}${newOctave}`;
+        const shifted = `${pitchName}${newOctave}`;
+        return typeof item === "string" ? shifted : { ...item, p: shifted };
     });
     
     console.log('Adjusted phrase:', adjustedPhrase);
@@ -149,78 +225,84 @@ function initializeCyclers(phraseType) {
     }
 }
 
-// Check if phrase contains the forbidden shape (including all 12 transpositions)
-function containsForbiddenShape(phrase) {
-    const baseForbiddenShape = ["A4", "F4", "E4", "D4", "G4", "A4", "B4", "D5", "F5"];
-    
-    console.log('Checking forbidden shape for phrase:', phrase);
-    console.log('Base forbidden shape:', baseForbiddenShape);
-    
-    // Helper function to get pitch class from note (ignoring octave)
-    const getPitchClass = (note) => {
-        const noteName = note.slice(0, -1);
-        const pitchClassMap = {0: 'C', 1: 'C#', 2: 'D', 3: 'D#', 4: 'E', 5: 'F', 6: 'F#', 7: 'G', 8: 'G#', 9: 'A', 10: 'A#', 11: 'B'};
-        const pitchClassMapFlat = {0: 'C', 1: 'Db', 2: 'D', 3: 'Eb', 4: 'E', 5: 'F', 6: 'Gb', 7: 'G', 8: 'Ab', 9: 'A', 10: 'Bb', 11: 'B'};
-        
-        let pitchClass;
-        if (noteName.includes('#')) {
-            pitchClass = Object.keys(pitchClassMap).find(key => pitchClassMap[key] === noteName);
-        } else if (noteName.includes('b')) {
-            pitchClass = Object.keys(pitchClassMapFlat).find(key => pitchClassMapFlat[key] === noteName);
-        } else {
-            pitchClass = Object.keys(pitchClassMap).find(key => pitchClassMap[key] === noteName) || 
-                        Object.keys(pitchClassMapFlat).find(key => pitchClassMapFlat[key] === noteName);
-        }
-        
-        return pitchClass !== undefined ? parseInt(pitchClass) : null;
-    };
-    
-    // Get pitch classes for base forbidden shape
-    const baseForbiddenPitchClasses = baseForbiddenShape.map(note => getPitchClass(note));
-    console.log('Base forbidden pitch classes:', baseForbiddenPitchClasses);
-    
-    // Get pitch classes for the phrase
-    const phrasePitchClasses = phrase.map(note => getPitchClass(note));
-    console.log('Phrase pitch classes:', phrasePitchClasses);
-    
-    // Generate all 12 transpositions of the forbidden shape pitch classes
-    const allForbiddenPitchClassShapes = [];
+/** Rich forbidden subphrase (16th pair) flattened to pitch order for PC matching. */
+const FORBIDDEN_RICH_SUBPHRASE_CELL = {
+    slots: [
+        "F4",
+        ["G4", "F4"],
+        "E4",
+        "F4",
+        "D4",
+        "F4",
+        "D4",
+        "Eb4",
+        "E4",
+    ],
+};
+
+function forbiddenSubphraseBaseShapes() { 
+    const shapes = [
+        ["A4", "F4", "E4", "D4", "G4", "A4", "B4", "D5", "F5"],
+        ["G4", "F4", "E4", "F4", "D4", "F4", "D4", "Eb4", "E4"],
+        ["C3", "D3", "E3", "G3", "Bb3", "C4", "D4", "F4", "E4"],
+        ["C3", "D3", "E3", "G3", "Bb3", "F4", "D4", "Bb3", "A3"],
+        ["C4", "D4", "E4", "G4", "Bb4", "C5", "D5", "Bb4", "A4"],
+        ["C4", "D4", "E4", "G4", "Bb4", "D5", "A4", "G4", "C5"],
+        ["D5", "Bb4", "G4", "F4", "E4", "D4", "C4", "B3", "Bb3"],
+        ["D5", "Bb4", "G4", "F4", "E4", "F4", "D4", "Bb3", "A3"],
+        ["G3", "Bb3", "D4", "F4", "E4", "F4", "D4", "Bb3", "A3"],
+        ["D4", "F4", "D4", "Eb4", "E4", "F4", "D4", "Bb3", "A3"],
+        ["F#4", "A4", "G4", "F4", "E4", "F4", "D4", "Bb3", "A3"],
+        ["A4", "G4", "D4", "F4", "E4", "F4", "D4", "Bb3", "A3"],
+
+    ];
+    if (
+        typeof window !== "undefined" &&
+        typeof window.cellSoundingNotesFlat === "function"
+    ) {
+        const rich = window.cellSoundingNotesFlat(FORBIDDEN_RICH_SUBPHRASE_CELL);
+        if (rich?.length) shapes.push(rich);
+    }
+    return shapes;
+}
+
+function phraseNotePitchClassNumber(note) {
+    if (!note) return null;
+    const [pc] = noteToPitch(note);
+    return pc === undefined ? null : pc;
+}
+
+/** Consecutive pitch-class subphrase in phrase (all 12 transpositions per base shape). */
+function phraseContainsForbiddenPitchClassShape(phrasePitchClasses, baseNotes) {
+    const basePcs = baseNotes
+        .map((n) => phraseNotePitchClassNumber(n))
+        .filter((pc) => pc !== null);
+    const len = basePcs.length;
+    if (!len || phrasePitchClasses.length < len) return false;
+
     for (let semitone = 0; semitone < 12; semitone++) {
-        const transposedPitchClasses = baseForbiddenPitchClasses.map(pc => (pc + semitone) % 12);
-        allForbiddenPitchClassShapes.push(transposedPitchClasses);
-    }
-    
-    console.log('All 12 transposed forbidden pitch class shapes:');
-    allForbiddenPitchClassShapes.forEach((shape, i) => {
-        console.log(`Transposition ${i}:`, shape);
-    });
-    
-    // For short phrases, check if the entire phrase matches any transposition
-    if (phrase.length === 9) {
-        for (const forbiddenPitchClasses of allForbiddenPitchClassShapes) {
-            if (JSON.stringify(phrasePitchClasses) === JSON.stringify(forbiddenPitchClasses)) {
-                console.log('Found exact match with forbidden pitch class shape:', forbiddenPitchClasses);
-                return true;
-            }
+        const forbidden = basePcs.map((pc) => (pc + semitone) % 12);
+        for (let i = 0; i <= phrasePitchClasses.length - len; i++) {
+            const sub = phrasePitchClasses.slice(i, i + len);
+            if (sub.every((pc, j) => pc === forbidden[j])) return true;
         }
     }
-    
-    // For long phrases, check if any transposition appears as a subsequence
-    if (phrase.length > 9) {
-        for (const forbiddenPitchClasses of allForbiddenPitchClassShapes) {
-            // Check for the shape as a consecutive subsequence
-            for (let i = 0; i <= phrasePitchClasses.length - forbiddenPitchClasses.length; i++) {
-                const subsequence = phrasePitchClasses.slice(i, i + forbiddenPitchClasses.length);
-                if (JSON.stringify(subsequence) === JSON.stringify(forbiddenPitchClasses)) {
-                    console.log('Found forbidden pitch class shape as subsequence:', forbiddenPitchClasses);
-                    console.log('At position:', i, 'in phrase');
-                    return true;
-                }
-            }
+    return false;
+}
+
+// Check if phrase contains a forbidden subphrase (including all 12 transpositions)
+function containsForbiddenShape(phrase) {
+    const pitchNotes = phraseToPitchStringsLocal(phrase);
+    const phrasePitchClasses = pitchNotes
+        .map((note) => phraseNotePitchClassNumber(note))
+        .filter((pc) => pc !== null);
+
+    for (const baseShape of forbiddenSubphraseBaseShapes()) {
+        if (phraseContainsForbiddenPitchClassShape(phrasePitchClasses, baseShape)) {
+            console.log("Forbidden subphrase matched base shape:", baseShape);
+            return true;
         }
     }
-    
-    console.log('No forbidden shape found in phrase');
     return false;
 }
 
@@ -369,7 +451,12 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
     // CRITICAL: Add range checking and regeneration loop exactly like Python
     const maxAttempts = 100;
     let attempts = 0;
-    
+    let long25MajorTryAlt = false;
+    if (phraseType === "long_25_major") {
+        long25MajorGenCycle += 1;
+        long25MajorTryAlt = long25MajorGenCycle % 4 === 0;
+    }
+
     while (attempts < maxAttempts) {
         let phrase = [];
         let phraseLength = 9;
@@ -400,7 +487,9 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
                 phrase = result.phrase;
                 phraseLength = result.length;
             } else if (phraseType === "long_25_major") {
-                const result = generateLong25MajorPhrase(keyName);
+                const result = generateLong25MajorPhrase(keyName, {
+                    tryAlt: long25MajorTryAlt,
+                });
                 phrase = result.phrase;
                 phraseLength = result.length;
             } else if (phraseType === "short_25_minor") {
@@ -590,9 +679,18 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
                     );
                 }
             } else {
-                transposedPhrase = phrase.map(note =>
-                    transposeNote(note, transpositionSemitones, noteSpellingKey, noteChordType, noteGenerationKey)
-                );
+                transposedPhrase = phrase.map((item) => {
+                    const note = phraseItemPitch(item);
+                    if (!note) return item;
+                    const t = transposeNote(
+                        note,
+                        transpositionSemitones,
+                        noteSpellingKey,
+                        noteChordType,
+                        noteGenerationKey
+                    );
+                    return typeof item === "string" ? t : { ...item, p: t };
+                });
             }
             
             // Validate resolution cell
@@ -604,7 +702,21 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
             const lengthOk =
                 phraseLength === expectedLengths[phraseType] ||
                 (expectedLengths[phraseType] === 17 && phraseLength === 18 &&
-                    ["biii_to_ii", "ii7_v7_i7", "ii7_bii7_i7", "ii7_bii7_ii7", "ii7_bvii_i_i"].includes(phraseType));
+                    ["biii_to_ii", "ii7_v7_i7", "ii7_bii7_i7", "ii7_bii7_ii7", "ii7_bvii_i_i"].includes(phraseType)) ||
+                (phraseType === "short_25_major" && phraseLength >= 9) ||
+                (phraseType === "long_25_major" && phraseLength >= 15) ||
+                (phraseType === "major" && phraseLength >= 9) ||
+                (phraseType === "long_major" && phraseLength >= 17) ||
+                (phraseType === "biii_to_ii" && phraseLength >= 17) ||
+                (phraseType === "ii7_v7_i7" && phraseLength >= 17) ||
+                (phraseType === "ii7_bii7_i7" && phraseLength >= 17) ||
+                (phraseType === "ii7_bii7_ii7" && phraseLength >= 17) ||
+                (phraseType === "ii7_bvii_i_i" && phraseLength >= 17) ||
+                (phraseType === "iv7_iv_sharp_i7_short" && phraseLength >= 9) ||
+                (phraseType === "iv7_iv_sharp_i7_long" && phraseLength >= 17) ||
+                (phraseType === "long_i7_sharp_i7_hash" && phraseLength >= 17) ||
+                (phraseType === "i7_sharp_i7_ii7_long" && phraseLength >= 17) ||
+                (phraseType === "i7_sharp_i7_i7_long" && phraseLength >= 17);
 
             // CRITICAL: Check if phrase is within range and correct length (exactly like Python)
             if (lengthOk && isPhraseInRange(octaveAdjustedPhrase)) {
@@ -614,11 +726,23 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
                     attempts++;
                     continue;
                 }
+
+                if (
+                    typeof window.partialPreviewPitchesAreUnique === "function" &&
+                    !window.partialPreviewPitchesAreUnique(octaveAdjustedPhrase, phraseType)
+                ) {
+                    console.log(
+                        "Partial preview anchors have duplicate pitches, regenerating...",
+                        window.getPartialPreviewPitches?.(octaveAdjustedPhrase, phraseType)
+                    );
+                    attempts++;
+                    continue;
+                }
                 
                 console.log(`Phrase type: ${phraseType}, keyName=${keyName}, phrase length=${phraseLength}`);
                 console.log('Final phrase:', octaveAdjustedPhrase);
                 console.log('Phrase passed range, length, and shape validation');
-                
+
                 return {
                     phrase: octaveAdjustedPhrase,
                     key: keyName,
@@ -667,51 +791,68 @@ function generatePhrase(phraseType = "7sus4", selectedKey = null, chordType = nu
 
 // Generate 7sus4 phrase - EXACT MATCH TO PYTHON
 function generate7sus4Phrase(keyName) {
-    const leftCell = leftCycler.nextItem();
-    const lastNoteLeft = getCellLastPitchClass(leftCell); // Remove octave
-    
-    // Find compatible right cells
-    const compatibleRight = CELLS.filter(cell => cell[0].slice(0, -1) === lastNoteLeft);
-    
-    let rightCell;
-    if (compatibleRight.length > 0) {
-        rightCell = rightCycler.nextItem();
-        while (rightCell[0].slice(0, -1) !== lastNoteLeft) {
-            rightCell = rightCycler.nextItem();
+    const maxAttempts = Math.max(100, CELLS.length * 3);
+    for (let attempts = 0; attempts < maxAttempts; attempts++) {
+        const leftCell = leftCycler.nextItem();
+        const lastNoteLeft = getCellLastPitchClass(leftCell);
+
+        let compatibleRight = CELLS.filter(
+            (cell) => getCellFirstPitchClass(cell) === lastNoteLeft
+        );
+        compatibleRight = excludeSameCellAs(leftCell, compatibleRight);
+
+        let rightCell;
+        if (compatibleRight.length > 0) {
+            rightCell = new Cycler(compatibleRight).nextItem();
+        } else {
+            const pool = excludeSameCellAs(leftCell, CELLS);
+            if (!pool.length) continue;
+            rightCell = new Cycler(pool).nextItem();
         }
-    } else {
-        rightCell = rightCycler.nextItem();
+
+        const adjustedRight = adjustRightCell(leftCell, rightCell);
+        const useEvents = isRichCell(leftCell) || isRichCell(rightCell);
+        const phrase = useEvents
+            ? appendCellAsEvents(leftCell, adjustedRight)
+            : appendCell(leftCell, adjustedRight);
+
+        return { phrase, length: phrase.length };
     }
-    
-    const adjustedRight = adjustRightCell(leftCell, rightCell);
-    const phrase = appendCell(leftCell, adjustedRight);
-    
-    return { phrase: phrase, length: phrase.length };
+    throw new Error("No distinct 7sus4 cell pair found after maximum attempts");
 }
 
 // Generate major phrase - EXACT MATCH TO PYTHON
 function generateMajorPhrase(keyName) {
-    const leftCell = leftCycler.nextItem();
-    const lastNoteLeft = getCellLastPitchClass(leftCell); // Remove octave
     const majorRightCells = window.getMajorCellsForRightPositions();
-    
-    // Find compatible right cells (left-only cells never appear on the right)
-    const compatibleRight = majorRightCells.filter(cell => cell[0].slice(0, -1) === lastNoteLeft);
-    
-    let rightCell;
-    if (compatibleRight.length > 0) {
-        rightCell = rightCycler.nextItem();
-        while (rightCell[0].slice(0, -1) !== lastNoteLeft) {
-            rightCell = rightCycler.nextItem();
+    const maxAttempts = Math.max(100, majorRightCells.length * 3);
+
+    for (let attempts = 0; attempts < maxAttempts; attempts++) {
+        const leftCell = leftCycler.nextItem();
+        const lastNoteLeft = getCellLastPitchClass(leftCell);
+
+        let compatibleRight = majorRightCells.filter(
+            (cell) => getCellFirstPitchClass(cell) === lastNoteLeft
+        );
+        compatibleRight = excludeSameCellAs(leftCell, compatibleRight);
+
+        let rightCell;
+        if (compatibleRight.length > 0) {
+            rightCell = new Cycler(compatibleRight).nextItem();
+        } else {
+            const pool = excludeSameCellAs(leftCell, majorRightCells);
+            if (!pool.length) continue;
+            rightCell = new Cycler(pool).nextItem();
         }
-    } else {
-        rightCell = rightCycler.nextItem();
+
+        const adjustedRight = adjustRightCell(leftCell, rightCell);
+        const useEvents = isRichCell(leftCell) || isRichCell(rightCell);
+        const phrase = useEvents
+            ? appendCellAsEvents(leftCell, adjustedRight)
+            : appendCell(leftCell, adjustedRight);
+
+        return { phrase, length: phrase.length };
     }
-    
-    const adjustedRight = adjustRightCell(leftCell, rightCell);
-    const phrase = appendCell(leftCell, adjustedRight);
-    
-    return { phrase: phrase, length: phrase.length };
+    throw new Error("No distinct major cell pair found after maximum attempts");
 }
 
 // Generate long major phrase - EXACT MATCH TO PYTHON
@@ -724,11 +865,10 @@ function generateLongMajorPhrase(keyName) {
         const majorLeftCells = window.getMajorCellsForLeftPositions();
         const cellSets = [majorLeftCells, majorLeftCells, majorLeftCells];  // Left three positions
         let validPhrase = true;
-        let usedCells = new Set(); // Track used cells to avoid duplicates
-        usedCells.add(phrase.join(' ')); // Add the initial cell
+        const phraseUsed = createPhraseCellUsage([phrase]);
         
         for (const cellSet of cellSets) {
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
             
             if (compatibleCells.length === 0) {
@@ -736,8 +876,7 @@ function generateLongMajorPhrase(keyName) {
                 break;
             }
             
-            // Filter out cells that have already been used
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCells.has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             
             if (unusedCompatibleCells.length === 0) {
                 validPhrase = false;
@@ -745,12 +884,21 @@ function generateLongMajorPhrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCells.add(leftCell.join(' ')); // Mark this cell as used
-            const adjustedNewCell = adjustRightCell(leftCell, phrase);
-            phrase = prependCell(leftCell, adjustedNewCell);
+            phraseUsed.add(leftCell);
+            if (phraseHasEventRhythm(phrase) || isRichCell(leftCell) || isPhraseOrCellRich(phrase)) {
+                let tail = phrase;
+                if (!phraseHasEventRhythm(phrase)) {
+                    tail = isPhraseOrCellRich(phrase) ? cellToEvents(phrase) : ensurePhraseEvents(phrase);
+                }
+                const adjustedPhrase = adjustEventsToConnect(leftCell, tail);
+                phrase = prependCellAsEvents(leftCell, adjustedPhrase);
+            } else {
+                const adjustedNewCell = adjustRightCell(leftCell, phrase);
+                phrase = prependCell(leftCell, adjustedNewCell);
+            }
         }
         
-        if (validPhrase && phrase.length === 17) {  // Expected length: 5 + 4 + 4 + 4
+        if (validPhrase && phrase.length >= 17) {
             return { phrase: phrase, length: phrase.length };
         }
         
@@ -770,11 +918,10 @@ function generateLong7sus4Phrase(keyName) {
         let phrase = rightCycler.nextItem();  // Start with a 7sus4 cell
         const cellSets = [CELLS, CELLS, CELLS];  // Three additional cells
         let validPhrase = true;
-        let usedCells = new Set(); // Track used cells to avoid duplicates
-        usedCells.add(phrase.join(' ')); // Add the initial cell
+        const phraseUsed = createPhraseCellUsage([phrase]);
         
         for (const cellSet of cellSets) {
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
             
             if (compatibleCells.length === 0) {
@@ -782,8 +929,7 @@ function generateLong7sus4Phrase(keyName) {
                 break;
             }
             
-            // Filter out cells that have already been used
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCells.has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             
             if (unusedCompatibleCells.length === 0) {
                 validPhrase = false;
@@ -791,7 +937,7 @@ function generateLong7sus4Phrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCells.add(leftCell.join(' ')); // Mark this cell as used
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
         }
@@ -809,65 +955,197 @@ function generateLong7sus4Phrase(keyName) {
 
 // Generate short 25 major phrase - EXACT MATCH TO PYTHON
 function generateShort25MajorPhrase(keyName) {
-    const rightCell = rightCycler.nextItem();
-    const firstNoteRight = rightCell[0].slice(0, -1);
-    const compatibleLeft = window.CELLS2.filter(cell => getCellLastPitchClass(cell) === firstNoteRight);
-    
-    const leftCell = compatibleLeft.length > 0
-        ? new Cycler(compatibleLeft).nextItem()
-        : leftCycler.nextItem();
-    
-    const adjustedRight = adjustRightCell(leftCell, rightCell);
-    const phrase = appendCell(leftCell, adjustedRight);
-    
-    return { phrase: phrase, length: phrase.length };
+    const maxAttempts = Math.max(100, window.CELLS2.length * 3);
+    for (let attempts = 0; attempts < maxAttempts; attempts++) {
+        const rightCell = rightCycler.nextItem();
+        const firstNoteRight = getCellFirstPitchClass(rightCell);
+
+        let compatibleLeft = window.CELLS2.filter(
+            (cell) => getCellLastPitchClass(cell) === firstNoteRight
+        );
+        compatibleLeft = excludeSameCellAs(rightCell, compatibleLeft);
+
+        let leftCell;
+        if (compatibleLeft.length > 0) {
+            leftCell = new Cycler(compatibleLeft).nextItem();
+        } else {
+            const pool = excludeSameCellAs(rightCell, window.CELLS2);
+            if (!pool.length) continue;
+            leftCell = new Cycler(pool).nextItem();
+        }
+
+        const adjustedRight = adjustRightCell(leftCell, rightCell);
+        const useEvents = isRichCell(rightCell) || isRichCell(leftCell);
+        const phrase = useEvents
+            ? appendCellAsEvents(leftCell, adjustedRight)
+            : appendCell(leftCell, adjustedRight);
+
+        return { phrase, length: phrase.length, cellsUsed: [leftCell, rightCell] };
+    }
+    throw new Error("No distinct short_25_major cell pair found after maximum attempts");
 }
 
-// Generate long 25 major phrase — right two cells identical to short 25 major; prepend two cells on the left
-function generateLong25MajorPhrase(keyName) {
-    const shortResult = generateShort25MajorPhrase(keyName);
-    let phrase = shortResult.phrase;
-    console.log('Long 251 major - short tail (positions 2–3):', phrase.join(' '));
-
-    // Position 1: CELLS; position 0: CELLS excluding cells starting on E
+function prependTwoBaseCellsOntoLong25Major(phrase, phraseUsed) {
     const cellSets = [window.CELLS, window.CELLS_FILTERED_NO_E];
-    const positionNames = ['Position 1', 'Position 0'];
-    let usedCells = new Set();
+    const positionNames = ["Position 1", "Position 0"];
 
     for (let i = 0; i < cellSets.length; i++) {
         const cellSet = cellSets[i];
         const positionName = positionNames[i];
-        const firstNoteCurrent = phrase[0].slice(0, -1);
-        const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
-
-        if (compatibleCells.length === 0) {
+        let compatibleCells = cellsCompatibleWithPhraseStart(cellSet, phrase);
+        if (!compatibleCells.length) {
+            compatibleCells = cellSet.filter(
+                (cell) => getCellLastPitchClass(cell) === phraseStartPitchClass(phrase)
+            );
+        }
+        if (!compatibleCells.length) {
             throw new Error(`No compatible cells found for long_25_major phrase at ${positionName}`);
         }
 
-        const unusedCompatibleCells = compatibleCells.filter(cell => !usedCells.has(cell.join(' ')));
-        if (unusedCompatibleCells.length === 0) {
+        const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
+        if (!unusedCompatibleCells.length) {
             throw new Error(`No unused compatible cells found for long_25_major phrase at ${positionName}`);
         }
 
         const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-        console.log(`Long 251 major - ${positionName}:`, leftCell, 'starts with:', leftCell[0]);
-        usedCells.add(leftCell.join(' '));
-        const adjustedPhrase = adjustRightCell(leftCell, phrase);
-        phrase = prependCell(leftCell, adjustedPhrase);
+        console.log(`Long 251 major - ${positionName}:`, leftCell, "starts with:", getCellFirstNote(leftCell));
+        phraseUsed.add(leftCell);
+        if (phraseHasEventRhythm(phrase) || isRichCell(leftCell)) {
+            const tail = phraseHasEventRhythm(phrase)
+                ? phrase
+                : ensurePhraseEvents(phrase);
+            const adjustedPhrase = adjustEventsToConnect(leftCell, tail);
+            phrase = prependCellAsEvents(leftCell, adjustedPhrase);
+        } else {
+            const adjustedPhrase = adjustRightCell(leftCell, phrase);
+            phrase = prependCell(leftCell, adjustedPhrase);
+        }
     }
+    return phrase;
+}
 
-    if (!validatePhraseForProblematicSequence(phrase)) {
+function generateLong25MajorClassicTail(keyName) {
+    const shortResult = generateShort25MajorPhrase(keyName);
+    let phrase = shortResult.phrase;
+    const eventPhrase = phraseHasEventRhythm(phrase);
+    console.log(
+        "Long 25 major - classic tail (positions 2–3):",
+        eventPhrase ? phraseToPitchStringsLocal(phrase).join(" ") : phrase.join(" ")
+    );
+    const phraseUsed = createPhraseCellUsage(shortResult.cellsUsed || []);
+    phrase = prependTwoBaseCellsOntoLong25Major(phrase, phraseUsed);
+    if (!validatePhraseForProblematicSequence(phraseToPitchStringsLocal(phrase))) {
         throw new Error("Generated phrase contains problematic sequence, retrying...");
     }
+    return { phrase, length: phrase.length, usedAltResolution: false };
+}
 
-    return { phrase: phrase, length: phrase.length };
+function poolCellsEndingOnPitchClass(cellSet, targetPc) {
+    if (targetPc === undefined) return [];
+    return cellSet.filter(
+        (cell) => pitchClassFromNote(getCellLastNote(cell)) === targetPc
+    );
+}
+
+/**
+ * Right: one 9-eighth ALT_RESOLUTION_PHRASE.
+ * Left (from right): CELLS — last pitch must = ALT first (C / E / A, etc.).
+ * Leftmost: CELLS_FILTERED_NO_E.
+ */
+function generateLong25MajorAltResolutionTail() {
+    const altPool = window.ALT_RESOLUTION_PHRASE;
+    if (!altPool?.length) {
+        throw new Error("ALT_RESOLUTION_PHRASE not defined");
+    }
+
+    const shuffledAlts = [...altPool].sort(() => Math.random() - 0.5);
+
+    for (const altCell of shuffledAlts) {
+        const altStart = getCellFirstNote(altCell);
+        const altStartPc = pitchClassFromNote(altStart);
+        const pos1Pool = poolCellsEndingOnPitchClass(window.CELLS, altStartPc);
+
+        if (!pos1Pool.length) {
+            console.warn(
+                "ALT: no CELLS (pos 1) ending on pitch class",
+                altStartPc,
+                "for ALT start",
+                altStart
+            );
+            continue;
+        }
+
+        const pos1Order = [...pos1Pool].sort(() => Math.random() - 0.5);
+        const maxPos1Tries = Math.min(pos1Order.length, 60);
+
+        for (let i = 0; i < maxPos1Tries; i++) {
+            const cell1 = pos1Order[i];
+            let phrase = cellToEvents(altCell);
+            const phraseUsed = createPhraseCellUsage([altCell, cell1]);
+
+            phrase = prependCellAsEvents(
+                cell1,
+                adjustEventsToConnect(cell1, phrase)
+            );
+
+            const pos0TargetPc = pitchClassFromNote(phraseStartNote(phrase));
+            let pos0Pool = poolCellsEndingOnPitchClass(
+                window.CELLS_FILTERED_NO_E,
+                pos0TargetPc
+            );
+            pos0Pool = phraseUsed.filterUnused(pos0Pool);
+            if (!pos0Pool.length) continue;
+
+            const cell0 = pos0Pool[Math.floor(Math.random() * pos0Pool.length)];
+            phraseUsed.add(cell0);
+            phrase = prependCellAsEvents(
+                cell0,
+                adjustEventsToConnect(cell0, phrase)
+            );
+
+            if (phrase.length < 15) continue;
+
+            const pitchOnly = phraseToPitchStringsLocal(phrase);
+            if (!validatePhraseForProblematicSequence(pitchOnly)) continue;
+
+            console.log("Long 25 major ALT tail OK", {
+                altStart,
+                pos1: getCellFirstNote(cell1),
+                pos0: getCellFirstNote(cell0),
+                events: phrase.length,
+            });
+            return {
+                phrase,
+                length: phrase.length,
+                usedAltResolution: true,
+            };
+        }
+    }
+    throw new Error("Failed to build long_25_major with ALT_RESOLUTION_PHRASE");
+}
+
+/** Increments each long_25_major generatePhrase call; ALT on every 4th call. */
+let long25MajorGenCycle = 0;
+
+// Generate long 25 major — classic short tail or single ALT_RESOLUTION_PHRASE on the right
+function generateLong25MajorPhrase(keyName, options = {}) {
+    const wantsAlt = options.tryAlt === true;
+
+    if (wantsAlt && window.ALT_RESOLUTION_PHRASE?.length) {
+        try {
+            return generateLong25MajorAltResolutionTail();
+        } catch (err) {
+            console.log("long_25_major ALT tail failed, using classic:", err.message);
+        }
+    }
+    return generateLong25MajorClassicTail(keyName);
 }
 
 // Generate long side-step 25 phrase
 function generateLongSideStep25Phrase(keyName) {
     let resolutionCell = resolutionCycler.nextItem();  // Position 3 (rightmost, first in time)
     let phrase = resolutionCell;
-    console.log('Long side-step 25 - Position 3 (resolution):', resolutionCell, 'starts with:', resolutionCell[0]);
+    console.log('Long side-step 25 - Position 3 (resolution):', resolutionCell, 'starts with:', getCellFirstNote(resolutionCell));
     
     // Position order: [position 2, position 1, position 0] - added right to left
     // Position 3 (Resolution): Uses MAJOR_RESOLUTION_CELLS - the final resolution cell
@@ -876,29 +1154,27 @@ function generateLongSideStep25Phrase(keyName) {
     // Position 0 (Leftmost): Uses CELLS_up1 (new cell set)
     const cellSets = [window.CELLS2, window.CELLS_up1, window.CELLS_up1];
     const positionNames = ['Position 2', 'Position 1', 'Position 0'];
-    let usedCells = new Set(); // Track used cells to avoid duplicates
-    usedCells.add(resolutionCell.join(' ')); // Add the resolution cell
+    const phraseUsed = createPhraseCellUsage([resolutionCell]);
     
     for (let i = 0; i < cellSets.length; i++) {
         const cellSet = cellSets[i];
         const positionName = positionNames[i];
-        const firstNoteCurrent = phrase[0].slice(0, -1);
+        const firstNoteCurrent = phraseStartPitchClass(phrase);
         const dominantCompatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
         
         console.log(`Looking for ${positionName} cells ending with pitch class:`, firstNoteCurrent);
         console.log(`Found ${dominantCompatibleCells.length} compatible cells in ${positionName}`);
         
         if (dominantCompatibleCells.length > 0) {
-            // Filter out already used cells
-            const unusedCompatibleCells = dominantCompatibleCells.filter(cell => !usedCells.has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(dominantCompatibleCells);
             
             if (unusedCompatibleCells.length === 0) {
                 throw new Error(`No unused compatible cells found for long side-step 25 phrase at ${positionName}`);
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            console.log(`Long side-step 25 - ${positionName}:`, leftCell, 'starts with:', leftCell[0]);
-            usedCells.add(leftCell.join(' ')); // Mark this cell as used
+            console.log(`Long side-step 25 - ${positionName}:`, leftCell, 'starts with:', getCellFirstNote(leftCell));
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
         } else {
@@ -916,23 +1192,35 @@ function generateLongSideStep25Phrase(keyName) {
 
 // Generate short 25 minor phrase - EXACT MATCH TO PYTHON
 function generateShort25MinorPhrase(keyName) {
-    const rightCell = rightCycler.nextItem();
-    const firstNoteRight = rightCell[0].slice(0, -1);
-    const compatibleLeft = MINOR_B_CELLS.filter(cell => getCellLastPitchClass(cell) === firstNoteRight);
-    
-    const leftCell = compatibleLeft.length > 0
-        ? new Cycler(compatibleLeft).nextItem()
-        : leftCycler.nextItem();
-    
-    const adjustedRight = adjustRightCell(leftCell, rightCell);
-    const phrase = appendCell(leftCell, adjustedRight);
-    
-    // Validate phrase for problematic sequence
-    if (!validatePhraseForProblematicSequence(phrase)) {
-        throw new Error("Generated phrase contains problematic sequence, retrying...");
+    const maxAttempts = Math.max(100, MINOR_B_CELLS.length * 3);
+    for (let attempts = 0; attempts < maxAttempts; attempts++) {
+        const rightCell = rightCycler.nextItem();
+        const firstNoteRight = getCellFirstPitchClass(rightCell);
+
+        let compatibleLeft = MINOR_B_CELLS.filter(
+            (cell) => getCellLastPitchClass(cell) === firstNoteRight
+        );
+        compatibleLeft = excludeSameCellAs(rightCell, compatibleLeft);
+
+        let leftCell;
+        if (compatibleLeft.length > 0) {
+            leftCell = new Cycler(compatibleLeft).nextItem();
+        } else {
+            const pool = excludeSameCellAs(rightCell, MINOR_B_CELLS);
+            if (!pool.length) continue;
+            leftCell = new Cycler(pool).nextItem();
+        }
+
+        const adjustedRight = adjustRightCell(leftCell, rightCell);
+        const phrase = appendCell(leftCell, adjustedRight);
+
+        if (!validatePhraseForProblematicSequence(phrase)) {
+            continue;
+        }
+
+        return { phrase, length: phrase.length, cellsUsed: [leftCell, rightCell] };
     }
-    
-    return { phrase: phrase, length: phrase.length };
+    throw new Error("No distinct short_25_minor cell pair found after maximum attempts");
 }
 
 // Generate long 25 minor phrase — right two cells identical to short 25 minor; prepend two CELLSM5 on the left
@@ -943,27 +1231,22 @@ function generateLong25MinorPhrase(keyName) {
 
     // Now add two cells from CELLSM5 to the left, ensuring connectivity
     const cellSets = [window.CELLSM5, window.CELLSM5];  // Two additional cells
-    let usedCells = new Set(); // Track used cells to avoid duplicates
-    
-    // Add the cells from the short phrase to used cells
-    // We need to identify which cells were used in the short phrase
-    // For now, we'll track cells as we add them
+    const phraseUsed = createPhraseCellUsage(shortResult.cellsUsed || []);
     
     for (let i = 0; i < cellSets.length; i++) {
         const cellSet = cellSets[i];
-        const firstNoteCurrent = phrase[0].slice(0, -1);  // Get pitch class of first note
+        const firstNoteCurrent = phraseStartPitchClass(phrase);  // Get pitch class of first note
         const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
         
         if (compatibleCells.length > 0) {
-            // Filter out cells that have already been used
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCells.has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             
             if (unusedCompatibleCells.length === 0) {
                 throw new Error("No unused compatible cells found for long_25_minor phrase");
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCells.add(leftCell.join(' ')); // Mark this cell as used
+            phraseUsed.add(leftCell);
             const adjustedPhrase = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedPhrase);  // Remove last note of left cell, add entire adjusted phrase
         } else {
@@ -989,21 +1272,11 @@ function generateTurnaroundPhrase(keyName) {
         let phrase = resolutionCell;
         const cellSets = [window.CELLS2, window.MINOR_C_CELLS_DOWN2, TURNAROUND_CELLS_1];
         let validPhrase = true;
-        
-        // Track used cells per cell set to avoid duplicates within the same set
-        let usedCellsPerSet = {
-            'CELLS2': new Set(),
-            'MINOR_C_CELLS_DOWN2': new Set(),
-            'TURNAROUND_CELLS_1': new Set()
-        };
-        
-        // Add the resolution cell to the appropriate set (it's from MAJOR_RESOLUTION_CELLS)
-        usedCellsPerSet['TURNAROUND_CELLS_1'].add(resolutionCell.join(' '));
+        const phraseUsed = createPhraseCellUsage([resolutionCell]);
         
         for (let i = 0; i < cellSets.length; i++) {
             const cellSet = cellSets[i];
-            const cellSetName = i === 0 ? 'CELLS2' : i === 1 ? 'MINOR_C_CELLS_DOWN2' : 'TURNAROUND_CELLS_1';
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
             
             if (compatibleCells.length === 0) {
@@ -1011,8 +1284,7 @@ function generateTurnaroundPhrase(keyName) {
                 break;
             }
             
-            // Filter out cells that have already been used within this specific cell set
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCellsPerSet[cellSetName].has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             
             if (unusedCompatibleCells.length === 0) {
                 validPhrase = false;
@@ -1020,7 +1292,7 @@ function generateTurnaroundPhrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCellsPerSet[cellSetName].add(leftCell.join(' ')); // Mark this cell as used in this set
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
         }
@@ -1061,19 +1333,12 @@ function generateRhythmChanges56Phrase(keyName) {
         const cellSets = [window.CELLS_up5, CELLS, CELLS];
         let validPhrase = true;
         
-        // Track used cells per cell set to avoid duplicates within the same set
-        let usedCellsPerSet = {
-            'CELLS_up5': new Set(),
-            'CELLS': new Set()
-        };
-        
-        // Add the resolution cell to the appropriate set (it's from DFB, which is similar to CELLS)
-        usedCellsPerSet['CELLS'].add(resolutionCell.join(' '));
+        const phraseUsed = createPhraseCellUsage([resolutionCell]);
         
         for (let i = 0; i < cellSets.length; i++) {
             const cellSet = cellSets[i];
             const cellSetName = i === 0 ? 'CELLS_up5' : 'CELLS';
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in', cellSetName);
             
             const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
@@ -1086,7 +1351,7 @@ function generateRhythmChanges56Phrase(keyName) {
             }
             
             // Filter out cells that have already been used within this specific cell set
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCellsPerSet[cellSetName].has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             console.log('Found', unusedCompatibleCells.length, 'unused compatible cells in', cellSetName);
             
             if (unusedCompatibleCells.length === 0) {
@@ -1108,7 +1373,7 @@ function generateRhythmChanges56Phrase(keyName) {
                 console.log('Fourth cell starts with', firstNote, 'which is allowed (E, G, or D)');
             }
             
-            usedCellsPerSet[cellSetName].add(leftCell.join(' ')); // Mark this cell as used in this set
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
             console.log('Added cell, phrase length now:', phrase.length);
@@ -1144,19 +1409,12 @@ function generateII7ToV7Phrase(keyName) {
         const cellSets = [window.CELLS_down5, window.CELLS_up2, window.CELLS_up2];
         let validPhrase = true;
         
-        // Track used cells per cell set to avoid duplicates within the same set
-        let usedCellsPerSet = {
-            'CELLS_down5': new Set(),
-            'CELLS_up2': new Set()
-        };
-        
-        // Add the resolution cell to the appropriate set (it's from CELLS_down5)
-        usedCellsPerSet['CELLS_down5'].add(resolutionCell.join(' '));
+        const phraseUsed = createPhraseCellUsage([resolutionCell]);
         
         for (let i = 0; i < cellSets.length; i++) {
             const cellSet = cellSets[i];
             const cellSetName = i === 0 ? 'CELLS_down5' : 'CELLS_up2';
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
             
             if (compatibleCells.length === 0) {
@@ -1165,7 +1423,7 @@ function generateII7ToV7Phrase(keyName) {
             }
             
             // Filter out cells that have already been used within this specific cell set
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCellsPerSet[cellSetName].has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             
             if (unusedCompatibleCells.length === 0) {
                 validPhrase = false;
@@ -1173,7 +1431,7 @@ function generateII7ToV7Phrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCellsPerSet[cellSetName].add(leftCell.join(' ')); // Mark this cell as used in this set
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
         }
@@ -1378,7 +1636,7 @@ function generateLongIiiToBiiiPhrase(keyName) {
 
 	for (let i = 0; i < cellSets.length; i++) {
 		const cellSet = cellSets[i];
-		const phraseFirstPitch = noteToPitch(phrase[0])[0];
+		const phraseFirstPitch = noteToPitch(phraseStartNote(phrase))[0];
 		const compatibleCells = cellSet.filter(cell => noteToPitch(getCellLastNote(cell))[0] === phraseFirstPitch);
 		if (compatibleCells.length === 0) throw new Error('No compatible cells (iii→biii)');
 		const leftCell = new Cycler(compatibleCells).nextItem();
@@ -1685,11 +1943,11 @@ function generateLongBiiiToIiOldPhrase(keyName) {
             const pos1Set = window.CELLS_up2; // position 0
             const cellSets = [pos0Set, pos1Set]; // i=0 uses CELLS2_up2 + extra cells (position 1), i=1 uses CELLS_up2 (position 0)
             console.log('Cell sets order for positions 1 then 0:', {pos1: cellSets[0] === window.CELLS2_up2 ? 'CELLS2_up2' : 'CELLS_up2', pos0: cellSets[1] === window.CELLS2_up2 ? 'CELLS2_up2' : 'CELLS_up2'});
-            let usedCells = new Set();
+            const phraseUsed = createPhraseCellUsage([phrase]);
             
             for (let i = 0; i < cellSets.length; i++) {
                 const cellSet = cellSets[i];
-                const firstNoteCurrent = phrase[0].slice(0, -1);  // Get pitch class of first note
+                const firstNoteCurrent = phraseStartPitchClass(phrase);  // Get pitch class of first note
                 
                 // Filter cells based on position: both positions exclude cells starting with "G"
                 let compatibleCells;
@@ -1697,25 +1955,22 @@ function generateLongBiiiToIiOldPhrase(keyName) {
                     // For cell 0 (leftmost), filter out cells starting with "G"
                     compatibleCells = cellSet.filter(cell => {
                         const cellEndsPitch = noteToPitch(getCellLastNote(cell))[0];
-                        const phraseFirstPitch = noteToPitch(phrase[0])[0];
-                        const cellStartsWith = cell[0].slice(0, -1);
+                        const phraseFirstPitch = noteToPitch(phraseStartNote(phrase))[0];
+                        const cellStartsWith = getCellFirstPitchClass(cell);
                         return cellEndsPitch === phraseFirstPitch && cellStartsWith !== 'G';
                     });
                 } else {
                     // For cell 1 (position 1), also filter out cells starting with "G"
                     compatibleCells = cellSet.filter(cell => {
                         const cellEndsPitch = noteToPitch(getCellLastNote(cell))[0];
-                        const phraseFirstPitch = noteToPitch(phrase[0])[0];
-                        const cellStartsWith = cell[0].slice(0, -1);
+                        const phraseFirstPitch = noteToPitch(phraseStartNote(phrase))[0];
+                        const cellStartsWith = getCellFirstPitchClass(cell);
                         return cellEndsPitch === phraseFirstPitch && cellStartsWith !== 'G';
                     });
                 }
                 
                 if (compatibleCells.length > 0) {
-                    // Filter out cells that have already been used
-                    let unusedCompatibleCells = compatibleCells.filter(cell => {
-                        return !usedCells.has(cell.join(' '));
-                    });
+                    let unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
                     
                     if (unusedCompatibleCells.length === 0) {
                         throw new Error("No unused compatible cells found for long vi to II7b9 phrase");
@@ -1751,7 +2006,7 @@ function generateLongBiiiToIiOldPhrase(keyName) {
                     
                     const leftCell = new Cycler(unusedCompatibleCells).nextItem();
                     
-                    usedCells.add(leftCell.join(' ')); // Mark this cell as used
+                    phraseUsed.add(leftCell);
                     
                     // Add the cell to the phrase (adjusting the connection)
                     const adjustedLeft = adjustRightCell(leftCell, phrase);
@@ -1795,32 +2050,56 @@ function validateResolutionCell(phrase, phraseType) {
     console.log(`Validating resolution cell for phrase type: ${phraseType}`);
     
     if (["short_25_major", "long_25_major", "long_side_step_25", "turnaround"].includes(phraseType)) {
-        const resolutionCell = phrase.slice(-5);
-        const resolutionCellStr = resolutionCell.join(" ");
-        
+        const pitchStrings = phraseToPitchStringsLocal(phrase);
         console.log(`Checking MAJOR_RESOLUTION_CELLS for ${phraseType}`);
-        console.log(`Resolution cell: ${resolutionCellStr}`);
-        
-        const resolutionPitchClasses = getResolutionTailPitchClasses(phrase);
-        console.log(`Checking pitch class match for: ${resolutionPitchClasses.join(" ")}`);
-        
-        for (const cell of MAJOR_RESOLUTION_CELLS) {
-            const cellPitchClasses = getCellPitchClasses(cell);
-            if (JSON.stringify(cellPitchClasses) !== JSON.stringify(resolutionPitchClasses)) {
-                continue;
+
+        const resolutionPools = [MAJOR_RESOLUTION_CELLS];
+        if (phraseType === "long_25_major" && window.ALT_RESOLUTION_PHRASE?.length) {
+            resolutionPools.push(window.ALT_RESOLUTION_PHRASE);
+        }
+        for (const pool of resolutionPools) {
+            for (const cell of pool) {
+                const expectedTail = expandCellToPhraseTail(cell);
+                const tailLen = expectedTail.length;
+                if (pitchStrings.length < tailLen) continue;
+
+                const phraseTail = pitchStrings.slice(-tailLen);
+                const resolutionCellStr = phraseTail.join(" ");
+                const expectedTailStr = expectedTail.join(" ");
+                const phraseTailPcs = phraseTail.map((n) => n.slice(0, -1));
+                const expectedTailPcs = expectedTail.map((n) => n.slice(0, -1));
+
+                if (JSON.stringify(phraseTailPcs) !== JSON.stringify(expectedTailPcs)) {
+                    continue;
+                }
+
+                if (resolutionCellStr === expectedTailStr) {
+                    console.log(`Exact match found in resolution pool: ${cellKeyForSet(cell)}`);
+                    return phrase;
+                }
+
+                console.log(`Pitch class match found, adjusting octaves: ${expectedTailPcs.join(" ")}`);
+                const adjustedCell = adjustCellOctavesFromPhraseTail(cell, phrase);
+                const useAltEventTail =
+                    typeof window.phraseHasEventRhythm === "function" &&
+                    window.phraseHasEventRhythm(phrase) &&
+                    typeof window.altResolutionCellToPhraseTailEvents === "function" &&
+                    window.altResolutionCellToPhraseTailEvents(cell) != null;
+                let adjustedPhrase;
+                if (useAltEventTail) {
+                    const tailEvents = window.altResolutionCellToPhraseTailEvents(cell);
+                    const adjustedTail = window.altResolutionCellToPhraseTailEvents(adjustedCell);
+                    adjustedPhrase = phrase
+                        .slice(0, -tailEvents.length)
+                        .concat(adjustedTail);
+                } else {
+                    adjustedPhrase = phrase
+                        .slice(0, -tailLen)
+                        .concat(expandCellToPhraseTail(adjustedCell));
+                }
+                console.log(`Adjusted phrase: ${phraseToPitchStringsLocal(adjustedPhrase).join(" ")}`);
+                return adjustedPhrase;
             }
-            
-            const expectedTailStr = expandCellToPhraseTail(cell).join(" ");
-            if (resolutionCellStr === expectedTailStr) {
-                console.log(`Exact match found in MAJOR_RESOLUTION_CELLS: ${cell.join(" ")}`);
-                return phrase;
-            }
-            
-            console.log(`Pitch class match found, adjusting octaves: ${cellPitchClasses.join(" ")}`);
-            const adjustedCell = adjustCellOctavesFromPhraseTail(cell, phrase);
-            const adjustedPhrase = phrase.slice(0, -5).concat(expandCellToPhraseTail(adjustedCell));
-            console.log(`Adjusted phrase: ${adjustedPhrase.join(" ")}`);
-            return adjustedPhrase;
         }
     } else if (["short_25_minor", "long_25_minor"].includes(phraseType)) {
         const resolutionCell = phrase.slice(-5);
@@ -1950,19 +2229,12 @@ function generateBackdoor25Phrase(keyName) {
         const cellSets = [window.CELLS2_down2, window.CELLS_down2, window.CELLS_down2];
         let validPhrase = true;
         
-        // Track used cells per cell set to avoid duplicates within the same set
-        let usedCellsPerSet = {
-            'CELLS2_down2': new Set(),
-            'CELLS_down2': new Set()
-        };
-        
-        // Add the resolution cell to the appropriate set (it's from BACKDOOR_RESOLUTION)
-        usedCellsPerSet['CELLS_down2'].add(resolutionCell.join(' '));
+        const phraseUsed = createPhraseCellUsage([resolutionCell]);
         
         for (let i = 0; i < cellSets.length; i++) {
             const cellSet = cellSets[i];
             const cellSetName = i === 0 ? 'CELLS2_down2' : 'CELLS_down2';
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in', cellSetName);
             
             const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
@@ -1975,7 +2247,7 @@ function generateBackdoor25Phrase(keyName) {
             }
             
             // Filter out cells that have already been used within this specific cell set
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCellsPerSet[cellSetName].has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             console.log('Found', unusedCompatibleCells.length, 'unused compatible cells in', cellSetName);
             
             if (unusedCompatibleCells.length === 0) {
@@ -1985,7 +2257,7 @@ function generateBackdoor25Phrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCellsPerSet[cellSetName].add(leftCell.join(' ')); // Mark this cell as used in this set
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
         }
@@ -2023,15 +2295,12 @@ function generateShortBackdoor25Phrase(keyName) {
         const cellSets = [window.CELLS2_down2]; // Use CELLS2_down2 like the long version's 3rd cell
         let validPhrase = true;
         
-        // Track used cells per cell set to avoid duplicates within the same set
-        let usedCellsPerSet = {
-            'CELLS2_down2': new Set()
-        };
+        const phraseUsed = createPhraseCellUsage([resolutionCell]);
         
         for (let i = 0; i < cellSets.length; i++) {
             const cellSet = cellSets[i];
             const cellSetName = 'CELLS2_down2';
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in', cellSetName);
             
             const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
@@ -2044,7 +2313,7 @@ function generateShortBackdoor25Phrase(keyName) {
             }
             
             // Filter out cells that have already been used within this specific cell set
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCellsPerSet[cellSetName].has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             console.log('Found', unusedCompatibleCells.length, 'unused compatible cells in', cellSetName);
             
             if (unusedCompatibleCells.length === 0) {
@@ -2054,7 +2323,7 @@ function generateShortBackdoor25Phrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCellsPerSet[cellSetName].add(leftCell.join(' ')); // Mark this cell as used in this set
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
         }
@@ -2100,7 +2369,7 @@ function generateTritoneSub25MajorPhrase(keyName) {
             let phrase = [...resolutionCell];
             
             // Position 2: Uses window.CELLS_up6
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in CELLS_up6');
             
             const compatibleCellsUp6 = window.CELLS_up6.filter(cell => 
@@ -2119,7 +2388,7 @@ function generateTritoneSub25MajorPhrase(keyName) {
             phrase = prependCell(cellUp6, adjustedCellUp6);
             
             // Position 1: Uses CELLS2 - standard cells with no filtering
-            const firstNoteCurrent2 = phrase[0].slice(0, -1);
+            const firstNoteCurrent2 = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent2, 'in CELLS2');
             
             const compatibleCells2 = CELLS2.filter(cell => 
@@ -2138,7 +2407,7 @@ function generateTritoneSub25MajorPhrase(keyName) {
             phrase = prependCell(cell2, adjustedCell2);
             
             // Position 0 (Leftmost): Uses CELLS_FILTERED_NO_E - cells that don't start with E
-            const firstNoteCurrent3 = phrase[0].slice(0, -1);
+            const firstNoteCurrent3 = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent3, 'in CELLS_FILTERED_NO_E');
             
             const compatibleCellsFiltered = window.CELLS_FILTERED_NO_E.filter(cell => 
@@ -2204,7 +2473,7 @@ function generateTritoneSub25MinorPhrase(keyName) {
             let phrase = [...resolutionCell];
             
             // Position 2: Uses window.CELLS_down2
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in CELLS_down2');
             
             const compatibleCellsDown2 = window.CELLS_down2.filter(cell => 
@@ -2223,7 +2492,7 @@ function generateTritoneSub25MinorPhrase(keyName) {
             phrase = prependCell(cellDown2, adjustedCellDown2);
             
             // Position 1: Uses CELLSM5
-            const firstNoteCurrent2 = phrase[0].slice(0, -1);
+            const firstNoteCurrent2 = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent2, 'in CELLSM5');
             
             const compatibleCellsM5 = window.CELLSM5.filter(cell => 
@@ -2242,7 +2511,7 @@ function generateTritoneSub25MinorPhrase(keyName) {
             phrase = prependCell(cellM5, adjustedCellM5);
             
             // Position 0 (Leftmost): Uses CELLSM5
-            const firstNoteCurrent3 = phrase[0].slice(0, -1);
+            const firstNoteCurrent3 = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent3, 'in CELLSM5');
             
             const compatibleCellsM5_2 = window.CELLSM5.filter(cell => 
@@ -2295,7 +2564,7 @@ function generateShortIVIVPhrase(keyName) {
         let phrase = resolutionCell;
         
         // Add one cell from MAJOR_CELLS_up5 (left cell)
-        const firstNoteCurrent = phrase[0].slice(0, -1);
+        const firstNoteCurrent = phraseStartPitchClass(phrase);
         console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in MAJOR_CELLS_up5');
         
         const compatibleCells = window.MAJOR_CELLS_up5.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
@@ -2338,19 +2607,12 @@ function generateIVIVPhrase(keyName) {
         const cellSets = [window.CELLS2_down2, window.MAJOR_CELLS_up5, window.MAJOR_CELLS_up5];
         let validPhrase = true;
         
-        // Track used cells per cell set to avoid duplicates within the same set
-        let usedCellsPerSet = {
-            'CELLS2_down2': new Set(),
-            'MAJOR_CELLS_up5': new Set()
-        };
-        
-        // Add the resolution cell to the appropriate set (it's from BACKDOOR_RESOLUTION)
-        usedCellsPerSet['MAJOR_CELLS_up5'].add(resolutionCell.join(' '));
+        const phraseUsed = createPhraseCellUsage([resolutionCell]);
         
         for (let i = 0; i < cellSets.length; i++) {
             const cellSet = cellSets[i];
             const cellSetName = i === 0 ? 'CELLS2_down2' : 'MAJOR_CELLS_up5';
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in', cellSetName);
             
             const compatibleCells = cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
@@ -2363,7 +2625,7 @@ function generateIVIVPhrase(keyName) {
             }
             
             // Filter out cells that have already been used within this specific cell set
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCellsPerSet[cellSetName].has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             console.log('Found', unusedCompatibleCells.length, 'unused compatible cells in', cellSetName);
             
             if (unusedCompatibleCells.length === 0) {
@@ -2373,7 +2635,7 @@ function generateIVIVPhrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCellsPerSet[cellSetName].add(leftCell.join(' ')); // Mark this cell as used in this set
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
         }
@@ -2407,7 +2669,7 @@ function generateShortIV7ToIvSharpDimPhrase(keyName) {
         let phrase = rightCell;
         
         // Add one cell from CELLS2_up5 (left cell)
-        const firstNoteCurrent = phrase[0].slice(0, -1);
+        const firstNoteCurrent = phraseStartPitchClass(phrase);
         console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in CELLS2_up5');
         
         const compatibleCells = window.CELLS2_up5.filter(cell => {
@@ -2473,19 +2735,14 @@ function generateLongIV7ToIvSharpDimPhrase(keyName) {
         
         let validPhrase = true;
         
-        // Track used cells per cell set to avoid duplicates within the same set
-        let usedCellsPerSet = {
-            'BASE_BIIICELLS': new Set(),
-            'CELLS2_up5': new Set(),
-            'CELLS_up5': new Set()
-        };
+        const phraseUsed = createPhraseCellUsage([phrase]);
         
         for (let i = 0; i < cellSets.length; i++) {
             const cellSet = cellSets[i];
             const cellSetName = i === 0 ? 'BASE_BIIICELLS' : (i === 1 ? 'CELLS2_up5' : 'CELLS_up5');
             const position = 2 - i; // Position 2, 1, 0
             
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             console.log(`Looking for cells ending with pitch class: ${firstNoteCurrent} in ${cellSetName} (position ${position})`);
             
             const compatibleCells = cellSet.filter(cell => {
@@ -2516,7 +2773,7 @@ function generateLongIV7ToIvSharpDimPhrase(keyName) {
             }
             
             // Filter out cells that have already been used within this specific cell set
-            let unusedCompatibleCells = compatibleCells.filter(cell => !usedCellsPerSet[cellSetName].has(cell.join(' ')));
+            let unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             console.log(`Found ${unusedCompatibleCells.length} unused compatible cells in ${cellSetName}`);
             
             // For position 1, filter out forbidden patterns
@@ -2547,7 +2804,7 @@ function generateLongIV7ToIvSharpDimPhrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCellsPerSet[cellSetName].add(leftCell.join(' ')); // Mark this cell as used in this set
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
             
@@ -2594,7 +2851,7 @@ function generateShortIvSharpHalfDimToVii7Phrase(keyName) {
         ];
         
         // Add one cell from CELLS2_up2 + extra cells (left cell)
-        const firstNoteCurrent = phrase[0].slice(0, -1);
+        const firstNoteCurrent = phraseStartPitchClass(phrase);
         const allLeftCells = [...(window.CELLS2_up2 || []), ...extraCells];
         console.log('Looking for cells ending with pitch class:', firstNoteCurrent, 'in CELLS2_up2 + extra cells');
         
@@ -2693,20 +2950,14 @@ function generateLongIvSharpHalfDimToVii7Phrase(keyName) {
         ];
         
         let validPhrase = true;
-        
-        // Track used cells per cell set to avoid duplicates within the same set
-        let usedCellsPerSet = {
-            'BASE_BIIICELLS': new Set(),
-            'CELLS2_up2': new Set(),
-            'CELLS_up2': new Set()
-        };
+        const phraseUsed = createPhraseCellUsage([phrase]);
         
         for (let i = 0; i < cellSets.length; i++) {
             const cellSet = cellSets[i];
             const cellSetName = i === 0 ? 'BASE_BIIICELLS' : (i === 1 ? 'CELLS2_up2' : 'CELLS_up2');
             const position = 2 - i; // Position 2, 1, 0
             
-            const firstNoteCurrent = phrase[0].slice(0, -1);
+            const firstNoteCurrent = phraseStartPitchClass(phrase);
             console.log(`Looking for cells ending with pitch class: ${firstNoteCurrent} in ${cellSetName} (position ${position})`);
             
             const compatibleCells = cellSet.filter(cell => {
@@ -2737,7 +2988,7 @@ function generateLongIvSharpHalfDimToVii7Phrase(keyName) {
             }
             
             // Filter out cells that have already been used within this specific cell set
-            const unusedCompatibleCells = compatibleCells.filter(cell => !usedCellsPerSet[cellSetName].has(cell.join(' ')));
+            const unusedCompatibleCells = phraseUsed.filterUnused(compatibleCells);
             console.log(`Found ${unusedCompatibleCells.length} unused compatible cells in ${cellSetName}`);
             
             if (unusedCompatibleCells.length === 0) {
@@ -2747,7 +2998,7 @@ function generateLongIvSharpHalfDimToVii7Phrase(keyName) {
             }
             
             const leftCell = new Cycler(unusedCompatibleCells).nextItem();
-            usedCellsPerSet[cellSetName].add(leftCell.join(' ')); // Mark this cell as used in this set
+            phraseUsed.add(leftCell);
             const adjustedNewCell = adjustRightCell(leftCell, phrase);
             phrase = prependCell(leftCell, adjustedNewCell);
             console.log(`Added ${cellSetName} cell at position ${position}, phrase length now: ${phrase.length}`);
@@ -2766,9 +3017,38 @@ function generateLongIvSharpHalfDimToVii7Phrase(keyName) {
 }
 
 // --- IV7 – I7 family helpers ---
+function pitchClassFromNote(note) {
+    if (!note || note === "x" || note === "X") return undefined;
+    const [pc] = noteToPitch(note);
+    return pc;
+}
+
+/** Last note of cell must match phrase start — by pitch class only (E = Eb, F = F# spelling, etc.). */
 function cellsCompatibleWithPhraseStart(cellSet, phrase) {
-    const firstNoteCurrent = phrase[0].slice(0, -1);
-    return cellSet.filter(cell => getCellLastPitchClass(cell) === firstNoteCurrent);
+    const targetPc = pitchClassFromNote(phraseStartNote(phrase));
+    if (targetPc === undefined) return [];
+    return cellSet.filter(
+        (cell) => pitchClassFromNote(getCellLastNote(cell)) === targetPc
+    );
+}
+
+/** Prepend left cell onto phrase; preserve 16th / triplet rhythm when any cell is rich. */
+function prependAdjustedCell(leftCell, phrase) {
+    if (
+        phraseHasEventRhythm(phrase) ||
+        isRichCell(leftCell) ||
+        isPhraseOrCellRich(phrase)
+    ) {
+        let tail = phrase;
+        if (!phraseHasEventRhythm(phrase)) {
+            tail = isPhraseOrCellRich(phrase)
+                ? cellToEvents(phrase)
+                : ensurePhraseEvents(phrase);
+        }
+        const adjusted = adjustEventsToConnect(leftCell, tail);
+        return prependCellAsEvents(leftCell, adjusted);
+    }
+    return prependCell(leftCell, adjustRightCell(leftCell, phrase));
 }
 
 function generateShortFromRightLeftPools(rightPool, leftPool, errorLabel) {
@@ -2778,12 +3058,15 @@ function generateShortFromRightLeftPools(rightPool, leftPool, errorLabel) {
     const rightCycler = new Cycler(rightPool);
     const maxAttempts = Math.max(100, rightPool.length * 5);
     for (let attempts = 0; attempts < maxAttempts; attempts++) {
-        let phrase = rightCycler.nextItem();
-        const compatible = cellsCompatibleWithPhraseStart(leftPool, phrase);
+        const rightCell = rightCycler.nextItem();
+        const phraseUsed = createPhraseCellUsage([rightCell]);
+        let compatible = cellsCompatibleWithPhraseStart(leftPool, rightCell);
+        compatible = phraseUsed.filterUnused(compatible);
         if (!compatible.length) continue;
         const leftCell = new Cycler(compatible).nextItem();
-        phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
-        if (phrase.length === 9) {
+        phraseUsed.add(leftCell);
+        const phrase = prependAdjustedCell(leftCell, rightCell);
+        if (phrase.length >= 9) {
             return { phrase, length: phrase.length };
         }
     }
@@ -2798,18 +3081,23 @@ function generateLongFromRightAndLeftSets(rightPool, leftSets, errorLabel, targe
     const rightCycler = new Cycler(rightPool);
     const maxAttempts = maxAttemptsOverride ?? Math.max(100, rightPool.length * 5);
     for (let attempts = 0; attempts < maxAttempts; attempts++) {
-        let phrase = rightCycler.nextItem();
+        const rightCell = rightCycler.nextItem();
+        let phrase = rightCell;
+        const phraseUsed = createPhraseCellUsage([rightCell]);
         let validPhrase = true;
         for (const cellSet of leftSets) {
-            const compatible = cellsCompatibleWithPhraseStart(cellSet, phrase);
+            let compatible = cellsCompatibleWithPhraseStart(cellSet, phrase);
+            compatible = phraseUsed.filterUnused(compatible);
             if (!compatible.length) {
                 validPhrase = false;
                 break;
             }
             const leftCell = compatible[Math.floor(Math.random() * compatible.length)];
-            phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+            phraseUsed.add(leftCell);
+            phrase = prependAdjustedCell(leftCell, phrase);
         }
-        if (validPhrase && targets.includes(phrase.length)) {
+        const minLen = Math.min(...targets);
+        if (validPhrase && phrase.length >= minLen) {
             return { phrase, length: phrase.length };
         }
     }
@@ -2854,31 +3142,44 @@ function generateIv7IvSharpI7LongPhrase() {
 
 function generateLongI7SharpI7HashPhrase() {
     requireIv7Pools();
-    if (!window.HSUP_DOWN4_AND_CELLS_UP1 || !window.CELLS_AND_STARTING_ON_7TH ||
-        !window.HSUP_RES_CELLS_down5 || !window.STARTING_ON_7TH_up1) {
+    const middlePool =
+        window.I7_SHARP_HASH_MIDDLE_POOL ||
+        window.HSUP_II7_MIDDLE_POOL_down5 ||
+        window.HSUP_RES_CELLS_down5;
+    if (
+        !window.CELLS_up1 ||
+        !window.CELLS_AND_STARTING_ON_7TH ||
+        !middlePool ||
+        !window.STARTING_ON_7TH_up1
+    ) {
         throw new Error('I7-#I7 hash cell sets not initialized');
     }
     return generateLongFromRightAndLeftSets(
-        window.HSUP_DOWN4_AND_CELLS_UP1,
+        window.CELLS_up1,
         [
             window.STARTING_ON_7TH_up1,
-            window.HSUP_RES_CELLS_down5,
+            middlePool,
             window.CELLS_AND_STARTING_ON_7TH
         ],
-        'long_i7_sharp_i7_hash'
+        'long_i7_sharp_i7_hash',
+        [17],
+        Math.max(2000, window.CELLS_up1.length * 80)
     );
 }
 
 function generateI7SharpI7Ii7LongPhrase() {
     requireIv7Pools();
+    const middlePool = window.HSUP_II7_MIDDLE_POOL_down5 || window.HSUP_RES_CELLS_down5;
     return generateLongFromRightAndLeftSets(
         window.HSUP_RES_CELLS_down4,
         [
             window.STARTING_ON_7TH_up1,
-            window.HSUP_RES_CELLS_down5,
+            middlePool,
             window.CELLS_AND_STARTING_ON_7TH
         ],
-        'i7_sharp_i7_ii7'
+        'i7_sharp_i7_ii7',
+        [17],
+        Math.max(2000, window.HSUP_RES_CELLS_down4.length * 80)
     );
 }
 
@@ -2891,17 +3192,21 @@ function generateBiiiToIiPhrase() {
     }
     const maxAttempts = Math.max(2000, baseDown5.length * 80);
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        let phrase = baseDown5[Math.floor(Math.random() * baseDown5.length)];
+        const startCell = baseDown5[Math.floor(Math.random() * baseDown5.length)];
+        let phrase = startCell;
+        const phraseUsed = createPhraseCellUsage([startCell]);
         let valid = true;
 
         for (const pool of [baseDown5, minorCDown5]) {
-            const compatible = cellsCompatibleWithPhraseStart(pool, phrase);
+            let compatible = cellsCompatibleWithPhraseStart(pool, phrase);
+            compatible = phraseUsed.filterUnused(compatible);
             if (!compatible.length) {
                 valid = false;
                 break;
             }
             const leftCell = compatible[Math.floor(Math.random() * compatible.length)];
-            phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+            phraseUsed.add(leftCell);
+            phrase = prependAdjustedCell(leftCell, phrase);
         }
 
         if (!valid) continue;
@@ -2910,16 +3215,18 @@ function generateBiiiToIiPhrase() {
             typeof window.cellHasEOnFirstThirdOrFifthNote === "function"
                 ? window.cellHasEOnFirstThirdOrFifthNote
                 : () => false;
-        const minorBCompatible = cellsCompatibleWithPhraseStart(minorBDown5, phrase).filter(
-            cell => !hasE135(cell)
+        let minorBCompatible = cellsCompatibleWithPhraseStart(minorBDown5, phrase).filter(
+            (cell) => !hasE135(cell)
         );
+        minorBCompatible = phraseUsed.filterUnused(minorBCompatible);
         if (!minorBCompatible.length) continue;
 
         const leftCell = minorBCompatible[Math.floor(Math.random() * minorBCompatible.length)];
-        phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+        phraseUsed.add(leftCell);
+        phrase = prependAdjustedCell(leftCell, phrase);
 
         const len = phrase.length;
-        if (len === 17 || len === 18) {
+        if (len >= 17) {
             return { phrase, length: len };
         }
     }
@@ -2944,19 +3251,23 @@ function generateIi7V7FourCellPhrase(rightPool, leftSets, label) {
     }
     const maxAttempts = Math.max(2000, rightPool.length * 80);
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-        let phrase = rightPool[Math.floor(Math.random() * rightPool.length)];
+        const rightCell = rightPool[Math.floor(Math.random() * rightPool.length)];
+        let phrase = rightCell;
+        const phraseUsed = createPhraseCellUsage([rightCell]);
         let valid = true;
         for (const pool of leftSets) {
-            const compatible = cellsCompatibleWithPhraseStart(pool, phrase);
+            let compatible = cellsCompatibleWithPhraseStart(pool, phrase);
+            compatible = phraseUsed.filterUnused(compatible);
             if (!compatible.length) {
                 valid = false;
                 break;
             }
             const leftCell = compatible[Math.floor(Math.random() * compatible.length)];
-            phrase = prependCell(leftCell, adjustRightCell(leftCell, phrase));
+            phraseUsed.add(leftCell);
+            phrase = prependAdjustedCell(leftCell, phrase);
         }
         const len = phrase.length;
-        if (valid && (len === 17 || len === 18)) {
+        if (valid && len >= 17) {
             return { phrase, length: len };
         }
     }
@@ -3005,14 +3316,17 @@ function generateI7SharpI7I7LongPhrase() {
     if (!window.II7_CELLS_down1) {
         throw new Error('II7_CELLS_down1 not initialized');
     }
+    const middlePool = window.HSUP_II7_MIDDLE_POOL_down5 || window.HSUP_RES_CELLS_down5;
     return generateLongFromRightAndLeftSets(
         window.II7_CELLS_down1,
         [
             window.STARTING_ON_7TH_up1,
-            window.HSUP_RES_CELLS_down5,
+            middlePool,
             window.CELLS_AND_STARTING_ON_7TH
         ],
-        'i7_sharp_i7_i7'
+        'i7_sharp_i7_i7',
+        [17],
+        Math.max(2000, window.II7_CELLS_down1.length * 80)
     );
 }
 
@@ -3092,7 +3406,7 @@ function generateD7ToDbPhrase(keyName) {
             for (let i = 0; i < cellSets.length; i++) {
                 const cellSet = cellSets[i];
                 const positionName = positionNames[i];
-                const firstNoteCurrent = phrase[0].slice(0, -1); // Remove octave
+                const firstNoteCurrent = phraseStartPitchClass(phrase); // Remove octave
                 
                 console.log(`Looking for ${positionName} cells ending with pitch class:`, firstNoteCurrent);
                 

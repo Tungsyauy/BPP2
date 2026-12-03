@@ -4,6 +4,75 @@
 // ============================================================================
 // BASE CELLS DEFINITIONS (Define each pattern only once)
 // ============================================================================
+// Rich rhythm cells (optional): { slots: [ pitch | [16ths] | { t:"3", n:[...] }, "x" ] }
+// Example (commented): { slots: ["D4", { t: "3", n: ["E4","F4","G4"] }, ["F4","E4"], "D4", "x"] }
+
+function firstNoteOfCell(cell) {
+    if (Array.isArray(cell)) return cell[0];
+    if (cell && Array.isArray(cell.slots)) {
+        for (const slot of cell.slots) {
+            if (typeof slot === "string" && slot !== "x" && slot !== "X") return slot;
+            if (Array.isArray(slot) && slot.length) return slot[0];
+            if (slot && slot.t === "3" && slot.n && slot.n.length) return slot.n[0];
+        }
+    }
+    return "";
+}
+
+function cellKeyForData(cell) {
+    if (typeof window !== "undefined" && typeof window.cellKey === "function") {
+        return window.cellKey(cell);
+    }
+    if (Array.isArray(cell)) return cell.join(" ");
+    if (cell && Array.isArray(cell.slots)) return JSON.stringify(cell.slots);
+    return String(cell);
+}
+
+function cellAllNotesFlat(cell) {
+    if (Array.isArray(cell)) {
+        return cell.filter((n) => n !== "x" && n !== "X");
+    }
+    if (cell?.slots) {
+        const out = [];
+        for (const slot of cell.slots) {
+            if (typeof slot === "string" && slot !== "x" && slot !== "X") out.push(slot);
+            else if (Array.isArray(slot)) {
+                slot.forEach((n) => {
+                    if (n !== "x" && n !== "X") out.push(n);
+                });
+            } else if (slot?.t === "3" && slot.n) {
+                slot.n.forEach((n) => {
+                    if (n !== "x" && n !== "X") out.push(n);
+                });
+            }
+        }
+        return out;
+    }
+    return [];
+}
+
+function lastNoteOfCell(cell) {
+    if (Array.isArray(cell)) {
+        for (let i = cell.length - 1; i >= 0; i--) {
+            const n = cell[i];
+            if (n !== "x" && n !== "X") return n;
+        }
+        return cell[cell.length - 1];
+    }
+    if (cell && Array.isArray(cell.slots)) {
+        for (let i = cell.slots.length - 1; i >= 0; i--) {
+            const slot = cell.slots[i];
+            if (typeof slot === "string" && slot !== "x" && slot !== "X") return slot;
+            if (Array.isArray(slot) && slot.length) {
+                for (let j = slot.length - 1; j >= 0; j--) {
+                    if (slot[j] !== "x" && slot[j] !== "X") return slot[j];
+                }
+            }
+            if (slot && slot.t === "3" && slot.n && slot.n.length) return slot.n[slot.n.length - 1];
+        }
+    }
+    return "";
+}
 
 // Base cells for 7sus4 (dominant) phrases
 const BASE_CELLS = [
@@ -33,6 +102,15 @@ const BASE_CELLS = [
     //["Bb3", "C4", "D4", "E4", "F4"],
     //["F4", "F#4", "A4", "Ab4", "G4"],
     ["F4", "D4", "Bb3", "G3", "E4"],
+    ["F4", "D4", "F#4", "A4", "G4"],
+
+    {slots:[
+        "F4",
+        ["G4", "F4"],
+        "E4",
+        "F4",
+        "D4"
+      ]},
     //["Bb4", "A4", "G4", "F4", "F#4"],
     ["F#4", "A4", "G4", "F4", "E4"],
     ["F#4", "A4", "G4", "E4", "C4"],
@@ -57,8 +135,22 @@ const BASE_CELLS = [
     ["Bb4","F#4","A4","G4","D4"],
     ["D5","A4","C5","Bb4","F#4"],
     //["F#4","A4","G4","D4","Bb3"],
-    ["A4","F#4","G4","A4","Bb4"], 
-    ["A4","F#4","G4","F4","E4"], 
+    //["A4","F#4","G4","A4","Bb4"], 
+    {slots:[
+        ["A4", "Bb4"],
+        ["A4", "F#4"],
+        "G4",
+        "A4",
+        "Bb4"
+      ]},
+    //["A4","F#4","G4","F4","E4"], 
+    {slots:[
+        ["A4", "Bb4"],
+        ["A4", "F#4"],
+        "G4",
+        "F4",
+        "E4"
+      ]},
     ["Bb4","C5","D5","Bb4","A4"],
     ["D4","E4","F4","F#4","A4"],
     //["A4","Ab4","G4","D4","F4"],
@@ -101,7 +193,14 @@ const BASE_CELLS = [
     ["Db5", "D5", "Bb4", "G4","C5"],
     ["Db5", "D5", "A4", "C5", "Bb4"],
     //["A4","Ab4","G4","F4","D4"],
-    ["Bb4","D4","F4","G4","E4"],
+    //["Bb4","D4","F4","G4","E4"],
+    {slots:[
+        "Bb4",
+        "D4",
+        ["F4", "G4"],
+        ["F4", "D4"],
+        "E4"
+      ]},
     //["A4","Bb4","G4","Ab4","A4"],
     ["C5","Bb4","F#4","A4","G4"]
 
@@ -205,12 +304,27 @@ const BASE_MAJOR_CELLS = [
     ["E4", "D4", "C4", "B3", "D4"],
     ["E4", "G4", "B4", "A4", "G4"],
     ["G4", "B3", "C4", "F4", "E4"],
-    ["G4", "E4", "F4", "G4", "E4"],
+    // Legacy: ["G4", "E4", "F4", "G4", "E4"] — five slots; slot 4 is 16ths
+    { slots: [
+        "G4",
+        "E4",
+        "F4",
+        ["G4", "F4"],
+        "E4"
+      ] },
     ["B4", "C5", "D5", "C#5", "C5"],
     ["B4", "A4", "G4", "F4", "E4"],
     ["B4", "C5", "G4", "E4", "A4"],
     ["D4", "C4", "B3", "C4", "E4"],
-    ["D4", "B3", "C4", "D4", "B3"],
+    // Legacy: ["D4", "B3", "C4", "D4", "B3"] — five slots; slot 4 is 16ths
+    { slots: [
+        "D4",
+        "B3",
+        "C4",
+        ["D4", "C4"],
+        "B3"
+      ] },
+
     ["D4", "C4", "G#3", "B3", "A3"],
     ["A4", "G4", "C4", "F4", "E4"],
     ["A4", "G#4", "G4", "F4", "E4"],
@@ -218,7 +332,12 @@ const BASE_MAJOR_CELLS = [
 
     ["Eb4", "E4", "F4", "F#4", "G4"],
     ["Eb4", "E4", "G4", "F4", "E4"],
-    ["Eb4", "E4", "D4", "C#4", "C4"], //16th
+    //["Eb4", "E4", "D4", "C#4", "C4"], //16th
+    {slots:[
+        "Eb4",
+        ["E4", "Eb4"],
+        "D4", "C#4", "C4"
+      ]},
     ["Eb4", "E4", "A4", "Ab4", "G4"],
     ["Eb4", "E4", "B3", "D4", "C4"], 
     ["Eb4", "E4", "F4", "Eb4", "E4"],
@@ -236,7 +355,12 @@ const BASE_MAJOR_CELLS_LEFT = [
     ["B4", "A4", "G4", "F4", "Eb4"],
     ["C5", "Bb4", "G4", "F4", "Eb4"],
     ["G4", "A4", "C5", "D5", "Eb5"],
-    ["C4", "D4", "A3", "C4", "Eb4"], //16th
+    //["C4", "D4", "A3", "C4", "Eb4"], //16th
+    {slots:[
+        "C4",
+        ["D4", "C4"],
+        "A3", "C4", "Eb4"
+      ]},
 
     ["G4", "A4", "C5", "Eb5", "B4"]
 
@@ -250,8 +374,36 @@ const BASE_MAJOR_CELLS_RIGHT = [
     ["G4", "F4", "E4", "D4", "B3"],
 ];
 
+// Long 25 major — optional right side: 9 eighth slots (notes, x, {t:"3",n:...} = 2 eighths, [16ths] = 1 eighth)
+const BASE_ALT_RESOLUTION_PHRASE = [
+    ["C5", "A4", "Bb4", "F#4", "x", "x", "x", "x", "x"],
+    ["E4", "F4", "G4", "C4", "x", "x", "x", "x", "x"],
+    ["E4", "G4", "Db4", "C4", "x", "x", "x", "x", "x"],
+    ["A4", "C5", "Bb4", "F#4", "x", "x", "x", "x", "x"],
+    { slots: [
+        "F#4",  
+        ["G4","G#4"],"A4", "E4",
+        "x", "x", "x", "x", "x"
+      ] },
+    
+
+    { slots: [
+        "A4", "G4", 
+        ["F#4", "G4"],["G#4", "A4"],
+        "G4", "D4", "x", "x", "x"
+      ] },
+    { slots: [
+        "G4", "F4", 
+        { t: "3", n: ["E4", "G4", "Bb4"] },
+        "Db5", "C5", "x", "x", "x"
+      ] },
+    ["D5", "Bb4", "A4", "G4", "C5", "F#4", "x", "x", "x"]
+
+];
+
 // Base cells for major resolution (C dominant resolving to F major)
 const BASE_MAJOR_RESOLUTION_CELLS = [
+    
     
     ["C5", "Ab4", "E4", "C4", "G4"],
     ["E4", "Db4", "C4", "Bb3", "A3"],
@@ -276,20 +428,9 @@ const BASE_MAJOR_RESOLUTION_CELLS = [
     //["Ab4", "E5", "Eb5", "Db5", "C5"],
     //9.1
 
-    //9.2
-    //["Bb4", "C5","Db5","B4","C5"],
-    //["Db4","Bb4","A4","E4","G4"],
-
-    //2026.11.17
-/*
-    ["C5", "Bb4", "Eb5", "Db5", "C5"],//new
-    ["Bb4","A4","Eb4","E4","G4"],//new
-    ["Bb4","C4","Db4","A4","G4"],//new
-
-*/
 
     ["Eb4", "C4", "Db4", "Eb4", "C4"],
-    ["Db3", "E4", "A4", "Ab4", "G4"],
+    ["Db4", "E4", "A4", "Ab4", "G4"],
     ["Db5", "E4", "A4", "Db5", "C5"],
     ["C5", "Bb4", "F#4", "G4", "A4"],
     ["C5", "Bb4", "Ab4", "E4", "G4"],
@@ -304,6 +445,16 @@ const BASE_MAJOR_RESOLUTION_CELLS = [
     ["A4", "E4", "F4", "G4", "x"],
     ["Ab4", "E4", "F4", "G4", "x"],
     ["Ab4", "Eb5", "Db5", "C5", "x"],
+
+
+    //2026.12.2
+    {slots:[
+        ["F#5", "G5"],
+        ["F#5", "E5"],
+        "Eb5",
+        "Db5",
+        "C5"
+      ]},
 
 ];
 
@@ -434,7 +585,13 @@ const BASE_II7_CELLS = [
 const BASE_STARTING_ON_7TH = [
     ["Bb4", "D5", "A4", "G4", "C5"],
     ["Bb3", "C4", "D4", "F4", "E4"],
-    ["Bb4", "D4", "F4", "G4", "E4"],
+    //["Bb4", "D4", "F4", "G4", "E4"],
+    {slots:[
+        "Bb4", "D4", 
+        ["F4", "G4"],
+        ["F4", "D4"],
+        "E4"
+      ]},
     ["Bb4", "F#4", "A4", "Ab4", "G4"],
     ["Bb4", "F4", "F#4", "A4", "G4"],
     ["Bb3", "D4", "F#4", "A4", "Bb4"],
@@ -541,13 +698,19 @@ window.MAJOR_CELLS = [...BASE_MAJOR_CELLS];
 window.MAJOR_CELLS_LEFT = [...BASE_MAJOR_CELLS_LEFT];
 window.MAJOR_CELLS_RIGHT = [...BASE_MAJOR_CELLS_RIGHT];
 window.MAJOR_RESOLUTION_CELLS = [...BASE_MAJOR_RESOLUTION_CELLS];
+window.ALT_RESOLUTION_PHRASE = [...BASE_ALT_RESOLUTION_PHRASE];
 window.HSUP_RES_CELLS = [...BASE_HSUP_RES_CELLS];
 window.IV7_CELLS = [...BASE_IV7_CELLS];
 window.II7_CELLS = [...BASE_II7_CELLS];
 window.STARTING_ON_7TH = [...BASE_STARTING_ON_7TH];
 
 function majorCellKey(cell) {
-    return cell.join(' ');
+    if (typeof window !== "undefined" && typeof window.cellKey === "function") {
+        return window.cellKey(cell);
+    }
+    if (Array.isArray(cell)) return cell.join(" ");
+    if (cell && Array.isArray(cell.slots)) return JSON.stringify(cell.slots);
+    return String(cell);
 }
 
 /** Left slots: MAJOR_CELLS (excl. right-only) ∪ MAJOR_CELLS_LEFT (excl. right-only) */
@@ -570,15 +733,17 @@ window.getMajorCellsForRightPositions = function getMajorCellsForRightPositions(
 
 // Filtered versions for long 251 major phrases
 // Position 0 (leftmost, last in time): uses CELLS, exclude cells starting with E
-window.CELLS_FILTERED_NO_E = BASE_CELLS.filter(cell => 
-    !cell[0].startsWith('E')
-);
+window.CELLS_FILTERED_NO_E = BASE_CELLS.filter((cell) => {
+    const first = firstNoteOfCell(cell);
+    return first && !first.startsWith("E");
+});
 console.log(`CELLS filtered for position 0 from ${BASE_CELLS.length} to ${window.CELLS_FILTERED_NO_E.length} cells (excluded E starts)`);
 
 // Position 2 (third from left): uses CELLS2, exclude cells starting with F (but keep F#)  
-window.CELLS2_FILTERED_NO_F = [...BASE_CELLS, ...BASE_CELLS2_ADDITIONAL].filter(cell => 
-    !cell[0].startsWith('F4') && !cell[0].startsWith('F5') && !cell[0].startsWith('F3')
-);
+window.CELLS2_FILTERED_NO_F = [...BASE_CELLS, ...BASE_CELLS2_ADDITIONAL].filter((cell) => {
+    const first = firstNoteOfCell(cell);
+    return first && !first.startsWith("F4") && !first.startsWith("F5") && !first.startsWith("F3");
+});
 console.log(`CELLS2 filtered for position 2 from ${window.CELLS2.length} to ${window.CELLS2_FILTERED_NO_F.length} cells (excluded F starts)`);
 
 // MINOR_B_CELLS will be updated in initializeTransposedCells() to include transposed BASE_CELLS
@@ -596,9 +761,11 @@ console.log('window.BASE_LONG_BIIICELLS assigned with', window.BASE_LONG_BIIICEL
 function initializeTransposedCells() {
     // Create the complete PRE_BIIICELLS by combining PRE_BASE_BIIICELLS with BASE_MAJOR_CELLS
     // but filtering out cells that end with E or G
-    const filteredMajorCells = BASE_MAJOR_CELLS.filter(cell => {
-        const lastNote = cell[cell.length - 1].slice(0, -1); // Remove octave
-        return lastNote !== 'E' && lastNote !== 'G';
+    const filteredMajorCells = BASE_MAJOR_CELLS.filter((cell) => {
+        const last = lastNoteOfCell(cell);
+        if (!last) return false;
+        const lastNote = last.slice(0, -1);
+        return lastNote !== "E" && lastNote !== "G";
     });
     
     // Combine PRE_BASE_BIIICELLS with filtered BASE_MAJOR_CELLS
@@ -617,14 +784,25 @@ function initializeTransposedCells() {
     
     // Use the transposeNote function from music-utils.js
     function transposeCells(baseCells, semitones, key = "C") {
-        return baseCells.map(cell =>
-            cell.map(note => (note === "x" || note === "X") ? note : transposeNote(note, semitones, key))
-        );
+        return baseCells.map((cell) => {
+            if (cell && cell.slots && typeof transposeCell === "function") {
+                return transposeCell(cell, semitones, key);
+            }
+            if (!Array.isArray(cell)) return cell;
+            return cell.map((note) =>
+                (note === "x" || note === "X") ? note : transposeNote(note, semitones, key)
+            );
+        });
     }
     
     // Filter cells to exclude those starting with specific note
     function filterCellsStartingWith(cells, excludeNote) {
-        return cells.filter(cell => !cell[0].startsWith(excludeNote));
+        const firstNote = (cell) =>
+            (typeof getCellFirstNote === "function" ? getCellFirstNote(cell) : cell[0]);
+        return cells.filter((cell) => {
+            const first = firstNote(cell);
+            return first && !first.startsWith(excludeNote);
+        });
     }
     
     // Generate transposed cell sets
@@ -650,13 +828,16 @@ function initializeTransposedCells() {
     
     window.MAJOR_RESOLUTION_CELLS_down5 = transposeCells(BASE_MAJOR_RESOLUTION_CELLS, -5, "C");
     // Filter out the transposed version of the problematic cell
-    window.MAJOR_RESOLUTION_CELLS_down5 = window.MAJOR_RESOLUTION_CELLS_down5.filter(cell => 
-        !(cell[0] === transposedProblematicCell2[0] && 
-          cell[1] === transposedProblematicCell2[1] && 
-          cell[2] === transposedProblematicCell2[2] && 
-          cell[3] === transposedProblematicCell2[3] && 
-          cell[4] === transposedProblematicCell2[4])
-    );
+    window.MAJOR_RESOLUTION_CELLS_down5 = window.MAJOR_RESOLUTION_CELLS_down5.filter((cell) => {
+        if (!Array.isArray(cell) || cell.length !== 5) return true;
+        return !(
+            cell[0] === transposedProblematicCell2[0] &&
+            cell[1] === transposedProblematicCell2[1] &&
+            cell[2] === transposedProblematicCell2[2] &&
+            cell[3] === transposedProblematicCell2[3] &&
+            cell[4] === transposedProblematicCell2[4]
+        );
+    });
     console.log('MAJOR_RESOLUTION_CELLS_down5 generated:', window.MAJOR_RESOLUTION_CELLS_down5.length, 'cells');
     
     console.log('Generating CELLS2_down2...');
@@ -669,13 +850,16 @@ function initializeTransposedCells() {
     
     window.CELLS2_down2 = transposeCells(window.CELLS2, -2, "C");
     // Filter out the transposed version of the problematic cell
-    window.CELLS2_down2 = window.CELLS2_down2.filter(cell => 
-        !(cell[0] === transposedProblematicCell1[0] && 
-          cell[1] === transposedProblematicCell1[1] && 
-          cell[2] === transposedProblematicCell1[2] && 
-          cell[3] === transposedProblematicCell1[3] && 
-          cell[4] === transposedProblematicCell1[4])
-    );
+    window.CELLS2_down2 = window.CELLS2_down2.filter((cell) => {
+        if (!Array.isArray(cell) || cell.length !== 5) return true;
+        return !(
+            cell[0] === transposedProblematicCell1[0] &&
+            cell[1] === transposedProblematicCell1[1] &&
+            cell[2] === transposedProblematicCell1[2] &&
+            cell[3] === transposedProblematicCell1[3] &&
+            cell[4] === transposedProblematicCell1[4]
+        );
+    });
     console.log('CELLS2_down2 generated:', window.CELLS2_down2.length, 'cells');
     
     console.log('Generating CELLS2_up2...');
@@ -707,8 +891,8 @@ function initializeTransposedCells() {
     // Filter out cells that contain the note Bb
     console.log('Filtering out cells containing Bb from MAJOR_CELLS_up5...');
     const originalMAJOR_CELLS_up5Count = window.MAJOR_CELLS_up5.length;
-    window.MAJOR_CELLS_up5 = window.MAJOR_CELLS_up5.filter(cell => 
-        !cell.some(note => note.includes('Bb'))
+    window.MAJOR_CELLS_up5 = window.MAJOR_CELLS_up5.filter(
+        (cell) => !cellAllNotesFlat(cell).some((note) => note.includes("Bb"))
     );
     const filteredMAJOR_CELLS_up5Count = window.MAJOR_CELLS_up5.length;
     console.log(`Filtered out ${originalMAJOR_CELLS_up5Count - filteredMAJOR_CELLS_up5Count} cells containing Bb from MAJOR_CELLS_up5`);
@@ -726,16 +910,19 @@ function initializeTransposedCells() {
     window.MINOR_C_CELLS_DOWN2 = transposeCells(BASE_MINOR_C_CELLS, -2, "C");
     console.log('MINOR_C_CELLS_DOWN2 generated:', window.MINOR_C_CELLS_DOWN2.length, 'cells');
     
+    // Drop BASE cells starting on F before transpose (↑n then F→F#, not E→F)
+    const baseCellsNoFStart = filterCellsStartingWith(BASE_CELLS, "F");
+
     console.log('Generating CELLS_up5...');
-    window.CELLS_up5 = filterCellsStartingWith(transposeCells(BASE_CELLS, 5, "C"), "F");
+    window.CELLS_up5 = transposeCells(baseCellsNoFStart, 5, "C");
     console.log('CELLS_up5 generated:', window.CELLS_up5.length, 'cells');
     
     console.log('Generating CELLS_up1...');
-    window.CELLS_up1 = filterCellsStartingWith(transposeCells(BASE_CELLS, 1, "C"), "F");
+    window.CELLS_up1 = transposeCells(baseCellsNoFStart, 1, "C");
     console.log('CELLS_up1 generated:', window.CELLS_up1.length, 'cells');
     
     console.log('Generating CELLS_up2...');
-    window.CELLS_up2 = filterCellsStartingWith(transposeCells(BASE_CELLS, 2, "C"), "F");
+    window.CELLS_up2 = transposeCells(baseCellsNoFStart, 2, "C");
     console.log('CELLS_up2 generated:', window.CELLS_up2.length, 'cells');
     
     console.log('Generating CELLS_up6...');
@@ -745,7 +932,7 @@ function initializeTransposedCells() {
     console.log('CELLS_up6 is now available globally:', window.CELLS_up6 ? 'YES' : 'NO');
     
     console.log('Generating CELLS_down5...');
-    window.CELLS_down5 = filterCellsStartingWith(transposeCells(BASE_CELLS, -5, "C"), "F");
+    window.CELLS_down5 = transposeCells(baseCellsNoFStart, -5, "C");
     console.log('CELLS_down5 generated:', window.CELLS_down5.length, 'cells');
     
     // Update BASE_MINOR_B_CELLS to include BASE_CELLS transposed down a perfect fourth
@@ -758,15 +945,19 @@ function initializeTransposedCells() {
     console.log('Filtering out cells that start with "A", "G", or "C" (except allowlisted ["A4","F4","E4","D4","G4"])...');
     const originalCount = BASE_MINOR_B_CELLS.length;
     const allowlistedMinorBCell = ["A4","F4","E4","D4","G4"];
-    BASE_MINOR_B_CELLS = BASE_MINOR_B_CELLS.filter(cell => {
-        const isAllowlisted = cell.length === 5 &&
+    BASE_MINOR_B_CELLS = BASE_MINOR_B_CELLS.filter((cell) => {
+        const isAllowlisted =
+            Array.isArray(cell) &&
+            cell.length === 5 &&
             cell[0] === allowlistedMinorBCell[0] &&
             cell[1] === allowlistedMinorBCell[1] &&
             cell[2] === allowlistedMinorBCell[2] &&
             cell[3] === allowlistedMinorBCell[3] &&
             cell[4] === allowlistedMinorBCell[4];
         if (isAllowlisted) return true;
-        return !cell[0].startsWith('A') && !cell[0].startsWith('G') && !cell[0].startsWith('C');
+        if (!Array.isArray(cell)) return true;
+        const first = firstNoteOfCell(cell);
+        return first && !first.startsWith("A") && !first.startsWith("G") && !first.startsWith("C");
     });
     const filteredCount = BASE_MINOR_B_CELLS.length;
     console.log(`Filtered out ${originalCount - filteredCount} cells starting with "A", "G", or "C" (with allowlist applied)`);
@@ -781,21 +972,25 @@ function initializeTransposedCells() {
 
     // biii° – ii (four cells, C reference); E filter on ↓5 cells at generation time (before key transpose)
     window.MINOR_B_CELLS_down5 = transposeCells(window.MINOR_B_CELLS, -5, "C");
-    window.MINOR_C_CELLS_down5_NO_FSHARP_LAST = transposeCells(BASE_MINOR_C_CELLS, -5, "C").filter(cell => {
-        const last = cell[cell.length - 1];
-        if (last === "x" || last === "X") return true;
+    window.MINOR_C_CELLS_down5_NO_FSHARP_LAST = transposeCells(BASE_MINOR_C_CELLS, -5, "C").filter((cell) => {
+        const last = lastNoteOfCell(cell);
+        if (!last || last === "x" || last === "X") return true;
         return last.slice(0, -1) !== "F#";
     });
     
     const hsupIv7Combined = [...BASE_HSUP_RES_CELLS, ...BASE_IV7_CELLS];
-    const excludeKey = HSUP_IV7_EXCLUDED_CELL.join(' ');
+    const excludeKey = cellKeyForData(HSUP_IV7_EXCLUDED_CELL);
     window.HSUP_IV7_CELLS = hsupIv7Combined;
-    window.HSUP_IV7_CELLS_FILTERED = hsupIv7Combined.filter(c => c.join(' ') !== excludeKey);
+    window.HSUP_IV7_CELLS_FILTERED = hsupIv7Combined.filter(
+        (c) => cellKeyForData(c) !== excludeKey
+    );
     window.IV7_CELLS2 = [...BASE_IV7_CELLS2];
 
     const cellsUp5Base = transposeCells(BASE_CELLS, 5, "C");
-    const baseCellsFirstNoteEOrG = BASE_CELLS.filter(cell => {
-        const pc = cell[0].slice(0, -1);
+    const baseCellsFirstNoteEOrG = BASE_CELLS.filter((cell) => {
+        const first = firstNoteOfCell(cell);
+        if (!first) return false;
+        const pc = first.slice(0, -1);
         return pc === "E" || pc === "G";
     });
     const cellsUp5FromEG = transposeCells(baseCellsFirstNoteEOrG, 5, "C");
@@ -810,10 +1005,11 @@ function initializeTransposedCells() {
         return note.slice(0, -1);
     }
     function cellHasBb(cell) {
-        return cell.some(note => note !== "x" && note !== "X" && note.includes("Bb"));
+        return cellAllNotesFlat(cell).some((note) => note.includes("Bb"));
     }
     function isGStartingCell(cell) {
-        return firstPitchClass(cell[0]) === "G";
+        const first = firstNoteOfCell(cell);
+        return firstPitchClass(first) === "G";
     }
     const iv7Cells2NoG = BASE_IV7_CELLS2.filter(cell => !isGStartingCell(cell));
     const cellsUp5AndIv7Cells2Union = [
@@ -830,6 +1026,26 @@ function initializeTransposedCells() {
     window.HSUP_RES_CELLS_down3 = transposeCells(BASE_HSUP_RES_CELLS, -3, "C");
     window.HSUP_RES_CELLS_down4 = transposeCells(BASE_HSUP_RES_CELLS, -4, "C");
     window.HSUP_RES_CELLS_down5 = transposeCells(BASE_HSUP_RES_CELLS, -5, "C");
+    // I7–#I7 long phrases: 7th cells (↑1) start on B; HSUP_res ↓5 only ends on E — add II7 ↓5 (ends B3/B4)
+    window.II7_CELLS_down5 = transposeCells(BASE_II7_CELLS, -5, "C");
+    window.HSUP_II7_MIDDLE_POOL_down5 = [
+        ...window.HSUP_RES_CELLS_down5,
+        ...window.II7_CELLS_down5,
+    ];
+    window.CELLS_ENDING_BB_down5 = window.CELLS_down5.filter((cell) => {
+        const last = lastNoteOfCell(cell);
+        if (!last) return false;
+        if (typeof window.noteToPitch === "function") {
+            return window.noteToPitch(last)[0] === 10;
+        }
+        const name = last.slice(0, -1);
+        return name === "Bb" || name === "A#";
+    });
+  // I7 – #I7 – (#I7): 3rd slot — STARTING_ON_7TH_up1 begins B; HSUP ends E, add II7 ↓5
+    window.I7_SHARP_HASH_MIDDLE_POOL = [
+        ...window.HSUP_RES_CELLS_down5,
+        ...window.II7_CELLS_down5,
+    ];
     window.II7_CELLS_down1 = transposeCells(BASE_II7_CELLS, -1, "C");
     window.II7_CELLS_down4 = transposeCells(BASE_II7_CELLS, -4, "C");
     window.II7_CELLS_up5 = transposeCells(BASE_II7_CELLS, 5, "C");
@@ -912,18 +1128,18 @@ window.KEY_CHORD_MAP = {
         "F": "usable on Cm, F7, Aø7, B7Alt"
     },
     "major": {
-        "C": "in the key of C",
-        "G": "in the key of G",
-        "D": "in the key of D",
-        "A": "in the key of A",
-        "E": "in the key of E",
-        "B": "in the key of B",
-        "F#": "in the key of F#",
-        "Db": "in the key of Db",
-        "Ab": "in the key of Ab",
-        "Eb": "in the key of Eb",
-        "Bb": "in the key of Bb",
-        "F": "in the key of F"
+        "C": "C",
+        "G": "G",
+        "D": "D",
+        "A": "A",
+        "E": "E",
+        "B": "B",
+        "F#": "F#",
+        "Db": "Db",
+        "Ab": "Ab",
+        "Eb": "Eb",
+        "Bb": "Bb",
+        "F": "F"
     },
     "short_25_major": {
         "C": "in the key of F",
@@ -1196,19 +1412,18 @@ function half_dim_lookup_keys(target_key) {
 }
 
 function get_7sus4_chord_display(key, chord_type) {
-    /**Generate chord display based on selected key and chord type*/
+    /** Chord label under the staff (no “in the key of” prefix). */
     if (chord_type === "minor") {
-        return `in the key of ${key}m`;
+        return `${key}m`;
     } else if (chord_type === "dominant") {
-        return `in the key of ${key}7`;
+        return `${key}7`;
     } else if (chord_type === "half_dim") {
         const displayKey = normalize_7sus4_half_dim_display_key(key);
-        return `in the key of ${displayKey}ø7`;
+        return `${displayKey}ø7`;
     } else if (chord_type === "altered") {
-        return `in the key of ${key}7Alt`;
+        return `${key}7Alt`;
     }
-    
-    return `in the key of ${key}`;
+    return key;
 }
 
 function find_7sus4_generation_key(target_key, chord_type) {
