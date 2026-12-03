@@ -95,7 +95,6 @@ function preventZoomAndScaling() {
 
 function initializeApp() {
     setupEventListeners();
-    window.BPPPublicBuild?.applyLinesPageRestrictions?.();
 
     // Add orientation change event listeners
     window.addEventListener('orientationchange', handleOrientationChange);
@@ -340,13 +339,6 @@ function handleBackNavigation() {
 }
 
 function showScreen(screenName, options = {}) {
-    if (window.BPPPublicBuild?.isScreenBlocked?.(screenName)) {
-        console.warn("Screen blocked on public build:", screenName);
-        if (screenName !== "phrase-type") {
-            showScreen("phrase-type", { ...options, recordHistory: false });
-        }
-        return;
-    }
     const recordHistory = options.recordHistory !== false;
     if (recordHistory && !skipHistoryPush &&
         appState.currentScreen && appState.currentScreen !== screenName) {
@@ -393,11 +385,11 @@ function updateScreenTitles() {
     // Update 25-type screen title
     if (appState.mode === 'designate' && appState.selectedKey) {
         document.getElementById('25-type-title').textContent = 
-            `Key of ${appState.selectedKey}: Choose 25 Type`;
+            `Key of ${appState.selectedKey}: Choose ii V7 Type`;
     } else if (appState.mode === 'random') {
-        document.getElementById('25-type-title').textContent = 'Random Key: Choose 25 Type';
+        document.getElementById('25-type-title').textContent = 'Random Key: Choose ii V7 Type';
     } else {
-        document.getElementById('25-type-title').textContent = 'Choose 25 Type';
+        document.getElementById('25-type-title').textContent = 'Choose ii V7 Type';
     }
 
     // Update tritone-sub-25-type screen title
@@ -460,8 +452,8 @@ function updateScreenTitles() {
 function getPhraseTypeDisplay(phraseType) {
     switch (phraseType) {
         case 'major': return 'Major';
-        case 'major_25': return 'Major 25';
-        case 'minor_25': return 'Minor 25';
+        case 'major_25': return 'ii – V7 – (I)';
+        case 'minor_25': return 'iiø7 – V7 – (i)';
         case 'side_step_25': return 'Side-step 25';
         case 'backdoor_25': return 'Backdoor 25';
         case 'tritone_sub_25_major': return 'Tritone-sub 25 Major';
@@ -532,12 +524,6 @@ function navigateToGenerator() {
     let finalPhraseType = getFinalPhraseType(useRandomCycling);
     console.log('Final phrase type:', finalPhraseType);
 
-    if (window.BPPPublicBuild?.isPhraseTypeBlocked?.(finalPhraseType)) {
-        showError("This phrase type is not available on the public site.");
-        showScreen("phrase-type", { recordHistory: false });
-        return;
-    }
-    
     // Determine the key to use based on mode
     let keyToUse = null;
     if (appState.mode === 'designate') {

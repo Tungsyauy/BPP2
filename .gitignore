@@ -39,6 +39,7 @@ ENV/
 *-backup*.html
 *-backup*.css
 
-# Local redirect stub only (Messiaen lives at messiaen-voicings/)
+# Local-only (not published to GitHub); keep folders on your machine
+messiaen-voicings/
 Messiaen Chord Practice Program/
 

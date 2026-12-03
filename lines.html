@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="styles.css?v=12.2">
     <script src="https://unpkg.com/abcjs@6.4.0/dist/abcjs-basic.js"></script>
 </head>
-<body data-bpp-page="lines">
+<body>
     <div class="container">
         <!-- Mode Selection Screen -->
         <div id="mode-screen" class="screen">
@@ -60,7 +60,7 @@
             <div class="phrase-type-grid">
                 <button id="7sus4-btn" class="nav-btn">7sus4</button>
                 <button id="major-btn" class="nav-btn">Major</button>
-                <button id="25s-btn" class="nav-btn">25s</button>
+                <button id="25s-btn" class="nav-btn">ii V7s</button>
                 <button id="iv7-i7-family-btn" class="nav-btn">IV7 – I7</button>
                 <button id="biii-to-ii-btn" class="nav-btn">biii° – ii</button>
                 <button id="ii7-v7-family-btn" class="nav-btn">II7 – V7</button>
@@ -94,10 +94,10 @@
 
         <!-- 25 Type Selection Screen -->
         <div id="25-type-screen" class="screen hidden">
-            <h2 class="screen-title" id="25-type-title">Choose 25 Type</h2>
+            <h2 class="screen-title" id="25-type-title">Choose ii V7 Type</h2>
                             <div class="twentyfive-type-grid">
-                    <button id="major-25-btn" class="nav-btn">Major 25</button>
-                    <button id="minor-25-btn" class="nav-btn">Minor 25</button>
+                    <button id="major-25-btn" class="nav-btn">ii – V7 – (I)</button>
+                    <button id="minor-25-btn" class="nav-btn">iiø7 – V7 – (i)</button>
                 </div>
             <div class="return-arrow" id="25-type-return"><span class="triangle-left"></span></div>
             <div class="footer">
@@ -245,12 +245,10 @@
         </div>
     </div>
     
-    <script src="feature-flags.js?v=2"></script>
-    <script src="public-build-guard.js?v=2"></script>
     <script src="data.js?v=1.39"></script>
     <script src="music-utils.js?v=3.10"></script>
     <script src="phrase-generator.js?v=4.20"></script>
-    <script src="app.js?v=2.19"></script>
+    <script src="app.js?v=2.20"></script>
     
     <!-- Test script to verify arrays are loaded correctly -->
     <script>
