@@ -324,13 +324,35 @@ function cellsToPhraseEvents(cells) {
     return out;
 }
 
-function ensurePhraseEvents(phrase) {
-    if (!phrase || !phrase.length) return phrase || [];
-    if (typeof phrase[0] === "string") {
+/** Event phrase, pitch-only phrase, or {events}+{strings} after resolution splice. */
+function normalizePhraseToEvents(phrase) {
+    if (!phrase?.length) return [];
+    if (typeof phrase[0] === "string" && phrase.every((x) => typeof x === "string")) {
         return phrase.map((p, i) => ({
             p,
             d: i === phrase.length - 1 ? "tie" : "eighth",
         }));
+    }
+    const out = [];
+    for (const item of phrase) {
+        if (typeof item === "string") {
+            out.push({ p: item, d: "eighth" });
+        } else if (item?.rest) {
+            out.push({ ...item });
+        } else if (item?.p) {
+            out.push({ ...item });
+        }
+    }
+    return setPhraseTerminalTie(out);
+}
+
+function ensurePhraseEvents(phrase) {
+    if (!phrase || !phrase.length) return phrase || [];
+    if (typeof phrase[0] === "string" && phrase.every((x) => typeof x === "string")) {
+        return normalizePhraseToEvents(phrase);
+    }
+    if (phrase.some((item) => typeof item === "string")) {
+        return normalizePhraseToEvents(phrase);
     }
     return phrase;
 }
@@ -1465,6 +1487,7 @@ if (typeof window !== 'undefined') {
     window.cellsToPhraseEvents = cellsToPhraseEvents;
     window.cellSoundingNotesFlat = cellSoundingNotesFlat;
     window.ensurePhraseEvents = ensurePhraseEvents;
+    window.normalizePhraseToEvents = normalizePhraseToEvents;
     window.phraseNoteAt = phraseNoteAt;
     window.phrasePitchClassAt = phrasePitchClassAt;
     window.cellKey = cellKey;

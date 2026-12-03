@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="styles.css">
     <script src="https://unpkg.com/abcjs@6.4.0/dist/abcjs-basic.js"></script>
 </head>
-<body>
+<body data-bpp-page="voicing">
     <div class="container">
         <!-- Chord Type Selection Screen -->
         <div id="chord-type-screen" class="screen">
@@ -62,6 +62,8 @@
         </div>
     </div>
 
+    <script src="../feature-flags.js"></script>
+    <script src="../public-build-guard.js"></script>
     <script src="app.js?v=2.0"></script>
 </body>
 </html>

@@ -228,15 +228,20 @@ function initializeCyclers(phraseType) {
 /** Rich forbidden subphrase (16th pair) flattened to pitch order for PC matching. */
 const FORBIDDEN_RICH_SUBPHRASE_CELL = {
     slots: [
-        "F4",
-        ["G4", "F4"],
-        "E4",
-        "F4",
-        "D4",
-        "F4",
-        "D4",
-        "Eb4",
-        "E4",
+        "F4",["G4", "F4"],"E4", "F4",
+        "D4","F4","D4","Eb4","E4",
+    ],
+    slots: [
+        "F4",["G4", "F4"],"E4", "F4",
+        "D4","F4","F#4","A4","G4",
+    ],
+    slots: [
+        "F4",["G4", "F4"],"E4", "F4",
+        "D4","F4","E4","D4","C4"
+    ],
+    slots: [
+        "F4",["G4", "F4"],"E4", "F4",
+        "D4","E4","F4","F#4","A4"
     ],
 };
 
@@ -250,10 +255,27 @@ function forbiddenSubphraseBaseShapes() {
         ["C4", "D4", "E4", "G4", "Bb4", "D5", "A4", "G4", "C5"],
         ["D5", "Bb4", "G4", "F4", "E4", "D4", "C4", "B3", "Bb3"],
         ["D5", "Bb4", "G4", "F4", "E4", "F4", "D4", "Bb3", "A3"],
+        ["D5", "Bb4", "G4", "F4", "E4", "G3", "Bb3", "D4", "C4"],
+        ["D5", "Bb4", "G4", "F4", "E4", "G3", "Bb3", "C4", "Db4"],
+        ["D5", "Bb4", "G4", "F4", "E4", "Db4", "C4", "Bb3", "A3"],
         ["G3", "Bb3", "D4", "F4", "E4", "F4", "D4", "Bb3", "A3"],
         ["D4", "F4", "D4", "Eb4", "E4", "F4", "D4", "Bb3", "A3"],
         ["F#4", "A4", "G4", "F4", "E4", "F4", "D4", "Bb3", "A3"],
         ["A4", "G4", "D4", "F4", "E4", "F4", "D4", "Bb3", "A3"],
+        ["Db5", "D5", "A4", "C5", "Bb4", "C5", "D5", "Bb4", "A4"],
+        ["Db5", "D5", "A4", "C5", "Bb4", "F5", "D5", "Bb4", "A4"],
+        ["Bb4", "C5", "D5", "Bb4", "A4", "C5", "A4", "Bb4", "F#4"],
+        ["C5", "B4", "Bb4", "A4", "G4", "D4", "Bb3", "G3", "A3"],
+        ["F4", "D4", "Bb3", "G3", "E4", "G4", "Bb4", "D4", "C5"],
+        ["F4", "D4", "Bb3", "G3", "E4", "G4", "Bb4", "D4", "A4"],
+        ["F4", "D4", "Bb3", "G3", "E4", "G4", "Bb4", "C5", "Db5"],
+        ["F4", "D4", "Bb3", "G3", "E4", "Db5", "C5", "Bb4", "A4"],
+
+
+        ["Bb4", "D4", "Db4", "D4", "A4", "A5", "E5", "G5", "F5"],
+        ["Bb4", "D4", "Eb4", "E4", "A4", "A5", "E5", "G5", "F5"],
+        ["Bb4", "D4", "F4", "F#4", "A4", "A5", "E5", "G5", "F5"],
+
 
     ];
     if (
@@ -2089,7 +2111,22 @@ function validateResolutionCell(phrase, phraseType) {
                 if (useAltEventTail) {
                     const tailEvents = window.altResolutionCellToPhraseTailEvents(cell);
                     const adjustedTail = window.altResolutionCellToPhraseTailEvents(adjustedCell);
-                    adjustedPhrase = phrase
+                    const base =
+                        typeof window.normalizePhraseToEvents === "function"
+                            ? window.normalizePhraseToEvents(phrase)
+                            : phrase;
+                    adjustedPhrase = base
+                        .slice(0, -tailEvents.length)
+                        .concat(adjustedTail);
+                } else if (
+                    typeof window.phraseHasEventRhythm === "function" &&
+                    window.phraseHasEventRhythm(phrase) &&
+                    typeof window.cellToEvents === "function"
+                ) {
+                    const tailEvents = window.cellToEvents(cell);
+                    const adjustedTail = window.cellToEvents(adjustedCell);
+                    const base = window.normalizePhraseToEvents(phrase);
+                    adjustedPhrase = base
                         .slice(0, -tailEvents.length)
                         .concat(adjustedTail);
                 } else {

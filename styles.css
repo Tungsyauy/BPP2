@@ -557,10 +557,10 @@ body {
     background: transparent;
     border: none;
     border-radius: 0;
-    padding: clamp(4px, 0.8vh, 6px);
+    padding: clamp(10px, 1.6vh, 16px) clamp(6px, 1vw, 10px);
     margin-bottom: clamp(6px, 1vh, 8px);
     min-height: clamp(180px, 32vh, 260px);
-    max-height: clamp(260px, 38vh, 320px);
+    max-height: clamp(300px, 44vh, 380px);
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -891,6 +891,7 @@ body {
     justify-content: center;
     align-items: center;
     min-height: clamp(140px, 28vh, 200px);
+    overflow: visible;
     /* Prevent scaling on touch/click */
     touch-action: manipulation;
     -webkit-touch-callout: none;
@@ -1267,13 +1268,19 @@ body {
 /* PC/Desktop specific notation container adjustments */
 @media screen and (min-width: 769px) {
     .notation-container {
-        min-height: clamp(100px, 18vh, 140px);
-        max-height: clamp(140px, 25vh, 180px);
-        transform: translateY(-15px);
+        min-height: clamp(160px, 26vh, 220px);
+        max-height: clamp(280px, 42vh, 380px);
+        transform: translateY(-6px);
+        overflow: visible;
     }
     
     .notation-container .abcjs-container {
-        min-height: clamp(80px, 15vh, 120px);
+        min-height: clamp(120px, 22vh, 180px);
+        overflow: visible;
+    }
+
+    #phrase-generator-screen .key-display {
+        margin-bottom: clamp(72px, 9vh, 100px);
     }
 }
 

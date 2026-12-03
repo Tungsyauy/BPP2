@@ -339,6 +339,13 @@ function handleBackNavigation() {
 }
 
 function showScreen(screenName, options = {}) {
+    if (window.BPPPublicBuild?.isScreenBlocked?.(screenName)) {
+        console.warn("Screen blocked on public build:", screenName);
+        if (screenName !== "phrase-type") {
+            showScreen("phrase-type", { ...options, recordHistory: false });
+        }
+        return;
+    }
     const recordHistory = options.recordHistory !== false;
     if (recordHistory && !skipHistoryPush &&
         appState.currentScreen && appState.currentScreen !== screenName) {
@@ -523,6 +530,12 @@ function navigateToGenerator() {
     const useRandomCycling = (appState.phraseType === '7sus4' && appState.chordType === 'random');
     let finalPhraseType = getFinalPhraseType(useRandomCycling);
     console.log('Final phrase type:', finalPhraseType);
+
+    if (window.BPPPublicBuild?.isPhraseTypeBlocked?.(finalPhraseType)) {
+        showError("This phrase type is not available on the public site.");
+        showScreen("phrase-type", { recordHistory: false });
+        return;
+    }
     
     // Determine the key to use based on mode
     let keyToUse = null;
@@ -631,6 +644,118 @@ function updatePhraseDisplay() {
     }
 }
 
+/** Eighth-note slots in the ABC music line (notes, rests, beams). */
+function countEighthsInAbcMusicLine(abcNotation) {
+    const lines = abcNotation.trim().split('\n');
+    const musicLine = lines[lines.length - 1] || '';
+    let count = 0;
+    for (const group of musicLine.trim().split(/\s+/)) {
+        if (!group || group === '|' || group === '|]') continue;
+        let i = 0;
+        while (i < group.length) {
+            const ch = group[i];
+            if (ch === '-' || ch === '(' || ch === ')') {
+                i++;
+                continue;
+            }
+            if (ch === 'z' || ch === 'Z') {
+                count++;
+                const numMatch = group.slice(i).match(/^[zZ](\d+)?/);
+                if (numMatch) {
+                    count += (numMatch[1] ? parseInt(numMatch[1], 10) : 1) - 1;
+                    i += numMatch[0].length;
+                } else {
+                    i++;
+                }
+                continue;
+            }
+            if (/[\^_=']/.test(ch)) {
+                i++;
+                while (i < group.length && /[\^_=']/.test(group[i])) i++;
+            }
+            if (i < group.length && /[a-gA-G]/.test(group[i])) {
+                count++;
+                i++;
+                while (i < group.length && (group[i] === "'" || group[i] === ',')) i++;
+                continue;
+            }
+            i++;
+        }
+    }
+    return Math.max(count, 1);
+}
+
+/** Long 25 layout grid (17 eighths) for dynamic staff width. */
+const TWENTY_FIVE_LAYOUT_EIGHTHS = 17;
+
+function usesTwentyFiveUniformStaff(phraseType) {
+    return Boolean(phraseType && phraseType.includes("25"));
+}
+
+/** GitHub Pages v2.12: fixed staffwidth/padding for Short length (all phrase types). */
+function computeStaffLayoutOnlineShort(isPC, isLandscape) {
+    const pad = isPC ? 40 : isLandscape ? 20 : 15;
+    const staffwidth = isPC || isLandscape ? 450 : 400;
+    return {
+        staffwidth,
+        paddingLeft: pad,
+        paddingRight: pad,
+        paddingTop: pad,
+        paddingBottom: pad,
+    };
+}
+
+function computeStaffLayoutForAbc(abcNotation, viewportWidth, isPC, isLandscape, phraseType) {
+    const eighths = countEighthsInAbcMusicLine(abcNotation);
+    const musicLine = (abcNotation.trim().split('\n').pop() || '');
+    const accidentalCount = (musicLine.match(/[\^_=]/g) || []).length;
+    const uniform25 = usesTwentyFiveUniformStaff(phraseType);
+    const layoutEighths = uniform25 ? TWENTY_FIVE_LAYOUT_EIGHTHS : eighths;
+
+    let clefMargin, perEighth, accidentalExtra, maxW, minW;
+    let paddingLeftBase, paddingRightBase;
+    if (isPC) {
+        clefMargin = 64;
+        perEighth = 24;
+        accidentalExtra = 10;
+        maxW = Math.min(480, Math.floor(viewportWidth * 0.78));
+        minW = 200;
+        paddingLeftBase = 20;
+        paddingRightBase = 20;
+    } else if (isLandscape) {
+        clefMargin = 52;
+        perEighth = 22;
+        accidentalExtra = 9;
+        maxW = Math.min(450, Math.floor(viewportWidth * 0.82));
+        minW = 180;
+        paddingLeftBase = 14;
+        paddingRightBase = 14;
+    } else {
+        clefMargin = 48;
+        perEighth = 20;
+        accidentalExtra = 8;
+        maxW = Math.min(400, Math.floor(viewportWidth * 0.88));
+        minW = 160;
+        paddingLeftBase = 12;
+        paddingRightBase = 12;
+    }
+
+    const layoutAccidentals = uniform25
+        ? Math.round(accidentalCount * (layoutEighths / Math.max(eighths, 1)))
+        : accidentalCount;
+    const raw =
+        clefMargin +
+        layoutEighths * perEighth +
+        layoutAccidentals * accidentalExtra;
+    const staffwidth = Math.max(minW, Math.min(maxW, raw));
+
+    return {
+        staffwidth,
+        paddingLeft: paddingLeftBase,
+        paddingRight: paddingRightBase,
+    };
+}
+
 function renderABCNotation(abcNotation) {
     console.log('renderABCNotation called with:', abcNotation);
     
@@ -653,22 +778,36 @@ function renderABCNotation(abcNotation) {
         const isPC = typeof window.orientation === 'undefined';
         
         // Use original working parameters with device detection
-        let staffwidth, scale, padding;
-        if (isPC) {
-            // PC: Use original working parameters
-            staffwidth = 450;
-            scale = 1.0;
-            padding = 40;
-        } else if (isLandscape) {
-            // Mobile landscape: Use original working parameters
-            staffwidth = 450;
-            scale = 1.0;
-            padding = 20;
+        let staffwidth, scale, paddingLeft, paddingRight, paddingTop, paddingBottom;
+        scale = 1.0;
+        if (appState.length === "short") {
+            const shortLayout = computeStaffLayoutOnlineShort(isPC, isLandscape);
+            staffwidth = shortLayout.staffwidth;
+            paddingLeft = shortLayout.paddingLeft;
+            paddingRight = shortLayout.paddingRight;
+            paddingTop = shortLayout.paddingTop;
+            paddingBottom = shortLayout.paddingBottom;
         } else {
-            // Mobile portrait: Use original working parameters
-            staffwidth = 400;
-            scale = 1.0;
-            padding = 15;
+            const staffLayout = computeStaffLayoutForAbc(
+                abcNotation,
+                viewportWidth,
+                isPC,
+                isLandscape,
+                currentPhraseType
+            );
+            staffwidth = staffLayout.staffwidth;
+            paddingLeft = staffLayout.paddingLeft;
+            paddingRight = staffLayout.paddingRight;
+            if (isPC) {
+                paddingTop = 52;
+                paddingBottom = 62;
+            } else if (isLandscape) {
+                paddingTop = 28;
+                paddingBottom = 36;
+            } else {
+                paddingTop = 22;
+                paddingBottom = 30;
+            }
         }
         
         // Use fixed measures per line like the original version
@@ -679,10 +818,10 @@ function renderABCNotation(abcNotation) {
             responsive: "resize",
             scale: scale,
             staffwidth: staffwidth,
-            paddingleft: padding,
-            paddingright: padding,
-            paddingtop: padding,
-            paddingbottom: padding,
+            paddingleft: paddingLeft,
+            paddingright: paddingRight,
+            paddingtop: paddingTop,
+            paddingbottom: paddingBottom,
             viewportHorizontal: true,
             viewportVertical: true,
             add_classes: true,
