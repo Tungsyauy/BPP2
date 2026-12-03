@@ -40,7 +40,7 @@
     ];
 
     function isPhraseTypeBlocked(phraseType) {
-        if (!phraseType) return false;
+        if (!isPublicBuild() || !phraseType) return false;
         return BLOCKED_PHRASE_TYPE_PREFIXES.some(
             (prefix) => phraseType === prefix || phraseType.startsWith(prefix)
         );

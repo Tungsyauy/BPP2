@@ -8,7 +8,10 @@
         host === "localhost" ||
         host === "127.0.0.1" ||
         host === "" ||
-        host.endsWith(".local");
+        host.endsWith(".local") ||
+        host.startsWith("192.168.") ||
+        host.startsWith("10.") ||
+        host === "[::1]";
 
     window.BPP_FEATURE_FLAGS = {
         publicBuild: !isLocalDev,
