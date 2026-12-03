@@ -95,14 +95,15 @@ function preventZoomAndScaling() {
 
 function initializeApp() {
     setupEventListeners();
-    
+    window.BPPPublicBuild?.applyLinesPageRestrictions?.();
+
     // Add orientation change event listeners
     window.addEventListener('orientationchange', handleOrientationChange);
     window.addEventListener('resize', handleOrientationChange);
-    
+
     // Initialize orientation detection
     currentOrientation = window.orientation || 0;
-    
+
     showScreen('mode', { recordHistory: false });
 }
 

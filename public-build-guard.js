@@ -64,7 +64,7 @@
         if (!isPublicBuild()) return;
         PHRASE_TYPE_BUTTONS_TO_HIDE.forEach((id) => {
             const el = document.getElementById(id);
-            if (el) el.remove();
+            if (el) el.classList.add("hidden");
         });
     }
 
@@ -89,7 +89,7 @@
     function runPageGuards() {
         const page = document.body?.dataset?.bppPage;
         if (page === "home") applyHomePageRestrictions();
-        if (page === "lines") applyLinesPageRestrictions();
+        // lines: applyLinesPageRestrictions runs from app.js after setupEventListeners
         if (page === "voicing") guardVoicingAppEntry();
     }
 
